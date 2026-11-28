@@ -38,6 +38,62 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 - [HgaDisplay.cpp](src/HgaDisplay.cpp): a kijelző kezelése;
   [HgaDiagnostics.cpp](src/HgaDiagnostics.cpp): a soros vételi napló.
 
+### Az áttervezett vevőhardver állapota
+
+A [kapcsolási rajz](KiCad/Nano-HGA22-Clock/Nano-HGA22-Clock.kicad_sch)
+építési és mérési prototípus, nem bemért vagy igazolt végleges kapcsolás.
+A nyomtatott áramköri terv és a firmware még nincs hozzá igazítva.
+
+- Az antenna C1 = 2,2 nF és C2 = 10–40 pF kondenzátorral hangolt; a
+  ferritantenna tényleges induktivitása és rezonanciája mérendő. Q2 BF256B
+  source-követő: drainje +5 V-on van, source-ellenállása R9 = 2,2 kΩ.
+  Elsősorban impedanciát illeszt, nem biztosít tízszeres feszültségerősítést.
+  A munkapont a tranzisztor példányszórása miatt ellenőrzendő.
+- U1B rádiófrekvenciás MFB-sávszűrője R13 = 4,7 kΩ, R14 = 3 kΩ,
+  R17 = 47 kΩ és C12 = C13 = 110 pF értékű. Példaként 500 Ω-os, tisztán
+  ellenállásos source-kimeneti impedanciával, a C7 = 10 nF csatolással
+  és az [MCP604](https://www.microchip.com/en-us/product/MCP604) tipikus
+  2,8 MHz-es erősítés-sávszélesség szorzóját használó egypólusú
+  opampközelítéssel az átviteli csúcs kb. 135,7 kHz és 4,3-szoros. Ez a
+  Q2 kimenetétől értendő, és nem tartalmazza a source-követő erősítését.
+  Ideális opamppal, egyébként azonos feltételekkel a csúcs kb. 153 kHz:
+  ez mutatja, mennyire függ a hangolás az opamp frekvenciafüggésétől.
+  A FET tényleges, frekvenciafüggő impedanciája és az alkatrésztűrések
+  miatt a csúcs mérendő. C12 és C13 lehetőleg stabil C0G/NP0 típusú.
+  R31 = 2,2 kΩ választja le a keverő kapacitív terhelését. Q1 BS170.
+- U1C másodrendű Sallen–Key aluláteresztője R10 = R12 = 24 kΩ,
+  C9 = 6,2 nF, C11 = 1 nF, R16 = 10 kΩ, R19 = 91 kΩ értékű.
+  Az ideális, különálló fokozat kisfrekvenciás erősítése 10,1-szeres,
+  sajátfrekvenciája kb. 2,66 kHz, Q-ja 0,75. A C5 = 100 nF csatolás és
+  az R29 = 100 kΩ előfeszítés a teljes átvitelt is befolyásolja. Ideális,
+  kis impedanciájú jelforrással számolva az erősítés kb. 9,0-szeres
+  2097 Hz-en és 8,1-szeres 2437 Hz-en; a kapcsolós keverő tényleges
+  impedanciája további eltérést okoz. A nagy erősítésű Sallen–Key szűrő
+  érzékeny az alkatrészek tűrésére; célszerű 1%-os ellenállásokat és
+  kis tűrésű, stabil kondenzátorokat használni, az átvitelt ellenőrizni.
+- U1D erősítését a Vref-re kötött source-ú Q3 BF256B szabályozza. Az
+  ideális ellenálláshatárokkal az erősítés kb. 4,7–47-szeres. A gate
+  szűrt PWM-je 0 V és körülbelül Vref között változhat; a FET szórása,
+  nemlinearitása és lezárhatósága miatt ez a tartomány nem garantált.
+  C10 nem polarizált 1 µF-os kondenzátor. R15 = 866 Ω és R20 = 37 kΩ
+  nem E24-es érték: ezek az AGC-hez tartoznak, nem az átméretezett
+  szűrőkhöz.
+- U1D kimenete közvetlenül a Nano A0 bemenetére kerül, a jel középértéke
+  Vref, névleg a tápfeszültség fele. A 8 kHz-es mintavétel 4 kHz-es
+  Nyquist-határán a számított aluláteresztő-csillapítás önmagában csak
+  kb. 8 dB a kisfrekvenciás erősítéshez képest: ez nem garantál elegendő
+  aliasgátlást. A teljes láncot és az ADC elé esetleg szükséges további
+  szűrést mérés alapján kell megítélni.
+
+Üzembe helyezéskor előbb jel nélkül mérendő a táp és Vref, valamint Q2
+gate-, source- és drain-feszültsége; majd a D9 keverőjelet, U1B és U1C
+kimenetét, Q3 gate-feszültségét és az A0 jelét érdemes ellenőrizni.
+Vizsgálni kell a levágást, a tényleges frekvenciákat és az AGC működését
+különböző jelszinteken. A DSO138 rádiófrekvenciás amplitúdó- és
+szűrőmérése korlátozott pontosságú lehet. A régi firmware a kijelző
+resetjét még D5-ön kezeli, miközben az új rajzon az D4-re, az AGC PWM-je
+pedig D5-re került; a firmware módosítása külön lépés.
+
 ### 1. Frekvenciaváltásokból minták
 
 Az adó FSK-modulációt használ: a digitális információt két egymáshoz közeli
