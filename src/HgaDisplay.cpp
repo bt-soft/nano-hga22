@@ -1,0 +1,248 @@
+#include <Adafruit_GFX.h>
+#include <Adafruit_PCD8544.h>
+#include <Arduino.h>
+#include <Fonts/Picopixel.h>
+
+#include "HgaDisplay.h"
+#include "HgaReceiver.h"
+#include "HgaSampling.h"
+
+static Adafruit_PCD8544 lcd(6, 7, 5);
+
+/**
+ * @brief Kirajzolja a státuszsávot a kijelzőn.
+ *
+ * @param carrierPresent Igaz, ha vivő érzékelhető.
+ * @param synced Igaz, ha a szinkronizáció jelen van.
+ * @param updateCarrier Újra kell rajzolni a vivőjelzést.
+ * @param updateSync Újra kell rajzolni a szinkronjelzést.
+ * @param updateVoltage Újra kell rajzolni a tápfeszültséget.
+ * @param drawSeparators Ki kell rajzolni az elválasztókat.
+ */
+static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateVoltage, bool drawSeparators, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+    lcd.setTextSize(1);
+    lcd.setFont(&Picopixel);
+
+    if (updateCarrier) {
+        lcd.fillRect(0, 0, 28, 7, carrierPresent ? BLACK : WHITE);
+        lcd.setTextColor(carrierPresent ? WHITE : BLACK);
+        lcd.setCursor(1, 4);
+        lcd.print(F("Carrier"));
+        // Mintavételezés feldolgozása a vivőjelzés rajzolása után
+        HgaSampling::service(receiver);
+    }
+    if (updateSync) {
+        lcd.fillRect(32, 0, 18, 7, synced ? BLACK : WHITE);
+        lcd.setTextColor(synced ? WHITE : BLACK);
+        lcd.setCursor(33, 4);
+        lcd.print(F("Sync"));
+        // Mintavételezés feldolgozása a szinkronjelzés rajzolása után
+        HgaSampling::service(receiver);
+    }
+    if (updateVoltage) {
+        lcd.fillRect(55, 0, 29, 7, WHITE);
+        lcd.setTextColor(BLACK);
+        lcd.setCursor(55, 4);
+        if (vccValid) {
+            lcd.print(vccVolts, 2);
+            lcd.print('V');
+        } else {
+            lcd.print(F("ERR"));
+        }
+        // Mintavételezés feldolgozása a tápfeszültség rajzolása után
+        HgaSampling::service(receiver);
+    }
+
+    if (drawSeparators) {
+        lcd.drawFastVLine(30, 0, 7, BLACK);
+        lcd.drawFastVLine(52, 0, 7, BLACK);
+    }
+    lcd.setFont();
+    lcd.display();
+}
+
+/**
+ * @brief Kirajzolja az időt a kijelzőn.
+ *
+ * @param time Az aktuális idő.
+ * @param valid Igaz, ha az idő érvényes.
+ * @param updateHoursMinutes Újra kell rajzolni az órát és a percet.
+ * @param updateSeparator Ki kell rajzolni a másodperc előtti kettőspontot.
+ * @param updateTens Újra kell rajzolni a másodperc tízes számjegyét.
+ * @param updateOnes Újra kell rajzolni a másodperc egyes számjegyét.
+ */
+static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, bool updateSeparator, bool updateTens, bool updateOnes, HgaReceiver &receiver) {
+    lcd.setFont();
+
+    // Óra és perc frissítése a kijelzőn
+    if (updateHoursMinutes) {
+        lcd.setTextSize(2);
+        lcd.setTextColor(BLACK, WHITE);
+        lcd.setCursor(0, 18);
+        char digits[] = "--:--";
+        if (valid) {
+            digits[0] = '0' + time.hour / 10;
+            digits[1] = '0' + time.hour % 10;
+            digits[3] = '0' + time.minute / 10;
+            digits[4] = '0' + time.minute % 10;
+        }
+
+        // Mintavételezés feldolgozása az óra és perc rajzolása után
+        for (uint8_t i = 0; i < 5; ++i) {
+            lcd.write(digits[i]);
+            HgaSampling::service(receiver);
+        }
+    }
+
+    // Másodperc frissítése a kijelzőn
+    lcd.setTextSize(1);
+    lcd.setTextColor(BLACK);
+
+    // Másodperc előtti kettőspont frissítése
+    if (updateSeparator) {
+        lcd.setCursor(64, 25);
+        lcd.print(':');
+    }
+
+    // Tizes számjegy frissítése
+    if (updateTens) {
+        lcd.fillRect(70, 25, 5, 7, WHITE);
+        lcd.setCursor(70, 25);
+        lcd.print(valid ? static_cast<char>('0' + time.second / 10) : '-');
+    }
+
+    // Egyes számjegy frissítése
+    if (updateOnes) {
+        lcd.fillRect(76, 25, 5, 7, WHITE);
+        lcd.setCursor(76, 25);
+        lcd.print(valid ? static_cast<char>('0' + time.second % 10) : '-');
+    }
+    lcd.display();
+}
+
+/**
+ * @brief Kirajzolja a dátumot a kijelzőn.
+ *
+ * @param time Az aktuális idő.
+ * @param valid Igaz, ha az idő érvényes.
+ */
+static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
+
+    lcd.setTextSize(1);
+    lcd.setTextColor(BLACK, WHITE);
+    lcd.setCursor(0, 39);
+
+    if (valid) {
+
+        // Év, hónap és nap kirajzolása a kijelzőn
+        lcd.print(time.year);
+        HgaSampling::service(receiver);
+
+        // Hónap kirajzolása előtt a nullát hozzáadjuk, ha szükséges
+        lcd.print('.');
+        if (time.month < 10) {
+            lcd.print('0');
+        }
+        lcd.print(time.month);
+        HgaSampling::service(receiver);
+
+        // Nap kirajzolása előtt a nullát hozzáadjuk, ha szükséges
+        lcd.print('.');
+        if (time.day < 10) {
+            lcd.print('0');
+        }
+        lcd.print(time.day);
+        HgaSampling::service(receiver);
+
+    } else {
+
+        // Érvénytelen dátum esetén kötőjelekkel jelöljük a helyeket
+        for (uint8_t i = 0; i < 10; ++i) {
+            lcd.write(i == 4 || i == 7 ? '.' : '-');
+            HgaSampling::service(receiver);
+        }
+    }
+    lcd.display();
+}
+
+/**
+ * @brief Csak a megváltozott státusz-, idő- és dátumterületeket frissíti.
+ * @param now A millis() aktuális értéke, ezredmásodpercben.
+ */
+void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+    HgaTime shownTime = receiver.time();
+    bool showTime = receiver.hasTime();
+    bool carrierPresent = receiver.carrierPresent();
+    bool synced = receiver.synced(now);
+    int16_t voltageHundredths = vccValid ? static_cast<int16_t>(vccVolts * 100.0f + 0.5f) : -1;
+
+    static bool statusInitialized = false;
+    static bool previousCarrier = false;
+    static bool previousSync = false;
+    static int16_t previousVoltageHundredths = -2;
+    bool carrierChanged = !statusInitialized || previousCarrier != carrierPresent;
+    bool syncChanged = !statusInitialized || previousSync != synced;
+    bool voltageChanged = !statusInitialized || previousVoltageHundredths != voltageHundredths;
+
+    // Ha a státusz, szinkron vagy feszültség változott, frissítjük a státuszsávot
+    if (carrierChanged || syncChanged || voltageChanged) {
+        drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, !statusInitialized, receiver, vccVolts, vccValid);
+        HgaSampling::service(receiver);
+        statusInitialized = true;
+        previousCarrier = carrierPresent;
+        previousSync = synced;
+        previousVoltageHundredths = voltageHundredths;
+    }
+
+    static bool timeInitialized = false;
+    static bool previousTimeValid = false;
+    static HgaTime previousTime = {};
+    bool timeValidityChanged = !timeInitialized || previousTimeValid != showTime;
+    bool hoursMinutesChanged = timeValidityChanged || (showTime && (previousTime.hour != shownTime.hour || previousTime.minute != shownTime.minute));
+    bool secondsTensChanged = timeValidityChanged || (showTime && previousTime.second / 10 != shownTime.second / 10);
+    bool secondsOnesChanged = timeValidityChanged || (showTime && previousTime.second % 10 != shownTime.second % 10);
+
+    // Ha az idő változott, frissítjük az időterületet
+    if (hoursMinutesChanged || secondsTensChanged || secondsOnesChanged) {
+        drawTime(shownTime, showTime, hoursMinutesChanged, !timeInitialized, secondsTensChanged, secondsOnesChanged, receiver);
+        HgaSampling::service(receiver);
+        timeInitialized = true;
+        previousTimeValid = showTime;
+        previousTime = shownTime;
+    }
+
+    static bool dateInitialized = false;
+    static bool previousDateValid = false;
+    static HgaTime previousDate = {};
+
+    // Ha a dátum változott, frissítjük a dátumterületet
+    if (!dateInitialized || previousDateValid != showTime || (showTime && (previousDate.year != shownTime.year || previousDate.month != shownTime.month || previousDate.day != shownTime.day))) {
+        drawDate(shownTime, showTime, receiver);
+        HgaSampling::service(receiver);
+        dateInitialized = true;
+        previousDateValid = showTime;
+        previousDate = shownTime;
+    }
+}
+
+void HgaDisplay::begin() {
+    lcd.begin();
+    lcd.setContrast(65);
+    lcd.setRotation(2);
+    lcd.clearDisplay();
+    lcd.setTextColor(BLACK);
+    lcd.setFont();
+    lcd.setTextSize(2);
+    lcd.setCursor(5, 5);
+    lcd.print(F("HGA22"));
+    lcd.setTextSize(1);
+    lcd.setCursor(27, 29);
+    lcd.print(F("receiver"));
+    lcd.display();
+    delay(3000);
+
+    lcd.clearDisplay();
+    lcd.setFont();
+    lcd.drawFastHLine(0, 8, 84, BLACK);
+    lcd.display();
+}

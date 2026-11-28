@@ -13,9 +13,30 @@ antenna → erősítés és keverés → ADC-minták → frekvenciák energiája
 ```
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
-lehetséges HGA22-vevő működését. A jelfeldolgozás és a négy párhuzamos
-dekóder a [main.cpp](src/main.cpp) fájlban, a hozzájuk tartozó algoritmusok
-a [HgaReceiver.h](include/HgaReceiver.h) fájlban találhatók.
+lehetséges HGA22-vevő működését. A jelfeldolgozást és a négy párhuzamos
+dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
+
+### A forráskód felépítése
+
+- [main.cpp](src/main.cpp): indítás és a rendszeres feladatok ütemezése.
+- [defines.h](include/defines.h): a közös beállítások, köztük a
+  dekóderküszöb és a soros diagnosztika kapcsolója.
+- [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer
+  és a tápfeszültség mérése.
+- [HgaReceiver.cpp](src/HgaReceiver.cpp) és
+  [HgaReceiver.h](include/HgaReceiver.h): a vétel, a négy dekóder és az óra
+  állapotának összehangolása.
+- [HgaDecoder.h](include/HgaDecoder.h): egy dekóderváltozat, saját soros
+  dekóderrel és táviratellenőrzővel. A változatok ugyanennek az osztálynak
+  külön példányai.
+- [HgaGoertzel.h](include/HgaGoertzel.h),
+  [HgaCarrierDetector.h](include/HgaCarrierDetector.h),
+  [HgaSerialDecoder.h](include/HgaSerialDecoder.h),
+  [HgaFrameParser.h](include/HgaFrameParser.h) és
+  [HgaTime.h](include/HgaTime.h): a jelfeldolgozás, a keretellenőrzés és
+  az időkezelés különálló elemei.
+- [HgaDisplay.cpp](src/HgaDisplay.cpp): a kijelző kezelése;
+  [HgaDiagnostics.cpp](src/HgaDiagnostics.cpp): a soros vételi napló.
 
 ### 1. Frekvenciaváltásokból minták
 
@@ -64,8 +85,9 @@ mintát fog össze, egy frekvenciaváltás nem feltétlenül jelenik meg azonnal
 ### 3. Mikor elég erős a jel?
 
 A dekódolás előtt a program megnézi a két energia közül a nagyobbat.
-Ha ez eléri a `decoderEnergyThreshold` értékét, a program az energiákból
-új frekvenciadöntést készít. A küszöb jelenleg **100**, relatív
+Ha ez eléri a `HGA_DECODER_ENERGY_THRESHOLD` értékét, a program az
+energiákból új frekvenciadöntést készít. A küszöb a
+[defines.h](include/defines.h) fájlban jelenleg **100**, relatív
 Goertzel-energiaegységben, nem 100 volt vagy 100 százalék.
 
 Ha a nagyobb energia ez alatt van, a vevő legfeljebb két egymást követő
@@ -217,7 +239,7 @@ sem, hogy az adó összes időtáviratából mennyit sikerült venni.
 ## Soros vételi diagnosztika
 
 A diagnosztikát a `__DEBUG__` makró kapcsolja be. A jelenlegi
-[main.cpp](src/main.cpp) fájlban a makró definiálva van; kikapcsolásához
+[defines.h](include/defines.h) fájlban a makró definiálva van; kikapcsolásához
 ezt a definíciót kell eltávolítani vagy megjegyzéssé tenni, és a fordítási
 beállításokban sem szabad definiálni. Alternatívaként a forrásbeli
 definíció nélkül a `platformio.ini` környezetében a

@@ -1,0 +1,22 @@
+#pragma once
+
+#include "defines.h"
+
+#ifdef __DEBUG__
+#include <stdint.h>
+
+#include "HgaDecoder.h"
+
+/**
+ * @brief A vételi diagnosztika gyűjtése és nem blokkoló soros kiírása.
+ */
+namespace HgaDiagnostics {
+void begin();
+void sample(uint8_t value);
+void energy(int32_t low, int32_t high);
+void acEnergy(uint32_t value);
+void overflow();
+void decoded(HgaDecoderKind kind, HgaDecodeResult result);
+void service(uint32_t now, bool carrier);
+} // namespace HgaDiagnostics
+#endif
