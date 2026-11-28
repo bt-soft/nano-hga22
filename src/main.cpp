@@ -14,7 +14,7 @@
 #include "HgaReceiver.h"
 
 // Debug mód: a soros kimenetre írja a hibákat és információkat.
-// #define __DEBUG__
+#define __DEBUG__
 
 /** @brief Nokia 5110 kijelző hardveres SPI-n: D13 SCLK, D11 DIN, D6 DC, D7 CE, D5 RST.
  * Néhány kijelző 3,3 V-os illesztést igényel!!
@@ -156,8 +156,11 @@ static bool vccValid = false;
 static bool vccMeasured = false;
 static uint32_t lastVccMeasurementMs = 0;
 
-/** @brief A dekóder kísérleti minimális Goertzel-energiája. */
-static const int32_t decoderEnergyThreshold = 100;
+/**
+ * @brief A dekóder kísérleti minimális Goertzel-energiája.
+ * Az értéke egy áthangolt DCF77 antennához illesztve
+ */
+static constexpr int32_t decoderEnergyThreshold = 100;
 
 #ifdef __DEBUG__
 /** @brief Egy mérési időszak vételi és dekódolási adatai. */
@@ -181,8 +184,18 @@ struct Diagnostics {
     bool carrier;
 };
 
+/** @brief Az indulás óta dekóderenként elfogadott időtáviratok száma. */
+struct FrameCounts {
+    uint32_t normal;
+    uint32_t inverted;
+    uint32_t compensated;
+    uint32_t early;
+};
+
 static Diagnostics diagnostics = {};
 static Diagnostics diagnosticsReport = {};
+static FrameCounts frameCounts = {};
+static FrameCounts frameCountsReport = {};
 static uint32_t diagnosticsStartMs = 0;
 static uint8_t diagnosticsLine = 0;
 #endif
@@ -205,6 +218,7 @@ static void acceptTime(const HgaTime &received, uint32_t now) {
 
 /**
  * @brief Egy Goertzel-ablak energiáiból frissíti a vételjelzést és a dekódert.
+ *
  * @param low Az alsó keresési frekvencia relatív energiája.
  * @param high A felső keresési frekvencia relatív energiája.
  * @param now A millis() aktuális értéke, ezredmásodpercben.
@@ -226,6 +240,8 @@ static void processEnergy(int32_t low, int32_t high, uint32_t now) {
 #endif
 
     bool highDecision, compensatedDecision;
+
+    // Ha a jel szintje a küszöb alatt van, gyenge ablaknak tekintjük.
     if (level < decoderEnergyThreshold) {
         if (!signalPresent) {
             return;
@@ -244,7 +260,9 @@ static void processEnergy(int32_t low, int32_t high, uint32_t now) {
         }
         highDecision = lastDecision;
         compensatedDecision = lastCompensatedDecision;
+
     } else {
+        // Ha a jel szintje a küszöb felett van, frissítjük a vételjelzést és a dekódert.
         weakRun = 0;
         signalPresent = true;
         lastSignalMs = now;
@@ -253,38 +271,58 @@ static void processEnergy(int32_t low, int32_t high, uint32_t now) {
         compensatedDecision = high > low - low / 3;
         lastCompensatedDecision = compensatedDecision;
     }
+
     uint8_t byteValue;
+    // Normál dekóder feldolgozása
     if (serialDecoder.push(highDecision, byteValue)) {
 #ifdef __DEBUG__
         ++diagnostics.normalBytes;
 #endif
         HgaTime received;
-        if (parser.push(byteValue, received, now))
+        if (parser.push(byteValue, received, now)) {
+#ifdef __DEBUG__
+            ++frameCounts.normal;
+#endif
             acceptTime(received, now);
+        }
     }
     if (invertedSerialDecoder.push(!highDecision, byteValue)) {
 #ifdef __DEBUG__
         ++diagnostics.invertedBytes;
 #endif
         HgaTime received;
-        if (invertedParser.push(byteValue, received, now))
+        if (invertedParser.push(byteValue, received, now)) {
+#ifdef __DEBUG__
+            ++frameCounts.inverted;
+#endif
             acceptTime(received, now);
+        }
     }
+
+    // Kompenzált dekóder feldolgozása
     if (compensatedSerialDecoder.push(!compensatedDecision, byteValue)) {
 #ifdef __DEBUG__
         ++diagnostics.compensatedBytes;
 #endif
         HgaTime received;
-        if (compensatedParser.push(byteValue, received, now))
+        if (compensatedParser.push(byteValue, received, now)) {
+#ifdef __DEBUG__
+            ++frameCounts.compensated;
+#endif
             acceptTime(received, now);
+        }
     }
     if (earlySerialDecoder.push(!compensatedDecision, byteValue)) {
 #ifdef __DEBUG__
         ++diagnostics.earlyBytes;
 #endif
         HgaTime received;
-        if (earlyParser.push(byteValue, received, now))
+        if (earlyParser.push(byteValue, received, now)) {
+#ifdef __DEBUG__
+            ++frameCounts.early;
+#endif
             acceptTime(received, now);
+        }
     }
 }
 
@@ -386,6 +424,7 @@ static void serviceDiagnostics(uint32_t now) {
         diagnostics.durationMs = now - diagnosticsStartMs;
         diagnostics.carrier = receptionPresent;
         diagnosticsReport = diagnostics;
+        frameCountsReport = frameCounts;
         diagnostics = {};
         diagnostics.adcMin = 255;
         diagnosticsStartMs = now;
@@ -440,6 +479,18 @@ static void serviceDiagnostics(uint32_t now) {
             Serial.print(diagnosticsReport.overflows);
             Serial.print(F(" időtávirat="));
             Serial.println(diagnosticsReport.frames);
+            break;
+        case 7:
+            Serial.print(F("Idő össz.: normál="));
+            Serial.print(frameCountsReport.normal);
+            Serial.print(F(" ford.="));
+            Serial.println(frameCountsReport.inverted);
+            break;
+        case 8:
+            Serial.print(F("Idő össz.: komp.="));
+            Serial.print(frameCountsReport.compensated);
+            Serial.print(F(" korai="));
+            Serial.println(frameCountsReport.early);
             diagnosticsLine = 0;
             break;
     }
