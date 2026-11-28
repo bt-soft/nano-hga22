@@ -72,6 +72,8 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
         // Ha a jel gyenge, növeljük a gyenge futás számlálót.
         if (++weakRun_ > 2) {
+
+            // A gyenge jel miatt minden dekódert alaphelyzetbe állítunk.
             normal_.reset();
             inverted_.reset();
             compensated_.reset();
