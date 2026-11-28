@@ -28,7 +28,7 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
   állapotának összehangolása.
 - [HgaDecoder.h](include/HgaDecoder.h): egy dekóderváltozat, saját soros
   dekóderrel és táviratellenőrzővel. A változatok ugyanennek az osztálynak
-  külön példányai.
+  külön példányai; típusukat a létrehozáskor kapják meg és tárolják.
 - [HgaGoertzel.h](include/HgaGoertzel.h),
   [HgaCarrierDetector.h](include/HgaCarrierDetector.h),
   [HgaSerialDecoder.h](include/HgaSerialDecoder.h),
@@ -219,6 +219,40 @@ Ezért három különböző állapotot érdemes megkülönböztetni:
 Csak a harmadik állítja be az órát. A kijelzett idő vételkieséskor is
 továbbjár a Nano időalapja szerint, ezért egy korábban beállított idő
 látható maradhat akkor is, ha később átmenetileg nincs szinkron.
+
+### Melyik dekóder ideje állítja be az órát?
+
+Jelenleg nincs külön „nyertes” dekóder kiválasztva. Bármelyik változat
+érvényes időtávirata azonnal beállítja az órát; ha később egy másik
+dekóder is érvényes időt fogad, az felülírja az előzőt. Tehát mindig az
+utoljára elfogadott időtávirat számít.
+
+Az egyes frekvenciadöntések feldolgozásakor a dekóderek sorrendje:
+**normál → fordított → kompenzált → korai**. Ha ugyanabban a feldolgozási
+lépésben több dekóder is érvényes időt ad, a sorrendben utolsó sikeres
+dekóder adata marad érvényben. Különböző lépésekben az számít utolsónak,
+amelyik később adja át az érvényes táviratot.
+
+A program nem szavaztatja meg a dekódereket, nem választja ki a legtöbb
+találatot elérőt, és nem hasonlítja össze az általuk kapott időadatokat.
+A távirat ellenőrzése csökkenti a hibás adatok elfogadásának esélyét, de
+nem bizonyítja, hogy az elfogadott idő minden körülmények között helyes.
+
+### Fogad-e a vevő más táviratokat is?
+
+A soros dekóderek nem csak időadatok bájtjait tudják előállítani: minden,
+a beállított 200 baud és 8E1 formátum szerint vett, a paritás- és
+stopbitellenőrzésnek megfelelő bájtot továbbadnak. A jelenlegi
+[HgaFrameParser](include/HgaFrameParser.h) azonban kizárólag érvényes
+időtáviratot ad vissza; más üzenetek tartalmát nem teszi elérhetővé.
+
+A keretkezelés a `68 L L 68` kezdetű, változó hosszúságú kereteknél
+3–19 adatbájtos hosszat kezel, az időtávirat elfogadásához viszont külön
+10 bájtos hosszt és nulla címet követel meg. Más táviratok használatához
+a keretellenőrzőt és a kimeneti felületet bővíteni kellene, valamint a
+konkrét üzenettípusok formátumát is ismerni kell. Az eltérő keretformátumú
+vagy az ezen a hossztartományon kívüli üzenetek vételét a jelenlegi kód
+nem biztosítja.
 
 ### Hogyan döntsük el, melyik dekóder maradjon?
 

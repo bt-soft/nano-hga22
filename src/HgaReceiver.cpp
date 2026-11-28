@@ -5,7 +5,7 @@
 #include "defines.h"
 
 /**
- * @brief A vevő által kapott idő eltárolása.
+ * @brief A dekóder által szolgáltatott idő eltárolása.
  *
  * @param received A kapott idő.
  * @param now Az aktuális idő milliszekundumban.
@@ -22,20 +22,20 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
  * @brief A dekódoló meghajtása a vevő számára.
  *
  * @param decoder A dekódoló példánya.
- * @param kind A dekódoló típusa.
  * @param bit A feldolgozandó bit.
  * @param now Az aktuális idő milliszekundumban.
  */
-void HgaReceiver::feedDecoder(HgaDecoder &decoder, HgaDecoderKind kind, bool bit, uint32_t now) {
+void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
+
     HgaTime received;
+
+    // A dekóder feldolgozása a kapott bit alapján.
     HgaDecodeResult result = decoder.push(bit, received, now);
 
 #ifdef __DEBUG__
     if (result != HgaDecodeResult::NONE) {
-        HgaDiagnostics::decoded(kind, result);
+        HgaDiagnostics::decoded(decoder.kind(), result);
     }
-#else
-    (void)kind;
 #endif
 
     // Ha a dekóder új időt talált, azt elfogadjuk és eltároljuk.
@@ -45,7 +45,7 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, HgaDecoderKind kind, bool bit
 }
 
 /**
- * @brief Feldolgozza a Goertzel energiát.
+ * @brief  Goertzel energia feldolgozása.
  *
  * @param low Az alacsony frekvenciájú komponens energiája.
  * @param high A magas frekvenciájú komponens energiája.
@@ -64,8 +64,13 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
     // Ha a jel gyenge, a döntéseket az előző értékek alapján hozzuk meg.
     if (level < HGA_DECODER_ENERGY_THRESHOLD) {
-        if (!signalPresent_)
+
+        // Ha nincs jel jelen, nem kell további feldolgozás.
+        if (!signalPresent_) {
             return;
+        }
+
+        // Ha a jel gyenge, növeljük a gyenge futás számlálót.
         if (++weakRun_ > 2) {
             normal_.reset();
             inverted_.reset();
@@ -74,56 +79,83 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
             signalPresent_ = false;
             return;
         }
+
+        // A döntéseket az előző értékek alapján hozzuk meg.
         highDecision = lastDecision_;
+        // A kompenzált döntést az előző érték alapján hozzuk meg.
         compensatedDecision = lastCompensatedDecision_;
+
     } else {
         // Ha a jel erős, a döntéseket az aktuális energiák alapján hozzuk meg.
 
         weakRun_ = 0;
         signalPresent_ = true;
         lastSignalMs_ = now;
+
+        // A magas frekvencia döntése
         highDecision = high > low;
-        lastDecision_ = highDecision;
+        lastDecision_ = highDecision; // Mentjük az utolsó döntést
+
+        // A kompenzált döntés
         compensatedDecision = high > low - low / 3;
-        lastCompensatedDecision_ = compensatedDecision;
+        lastCompensatedDecision_ = compensatedDecision; // Mentjük az utolsó kompenzált döntést
     }
 
     // Normal Dekóder meghajtása
-    feedDecoder(normal_, HgaDecoderKind::NORMAL, highDecision, now);
+    feedDecoder(normal_, highDecision, now);
 
     // Inverted Dekóder meghajtása
-    feedDecoder(inverted_, HgaDecoderKind::INVERTED, !highDecision, now);
+    feedDecoder(inverted_, !highDecision, now);
 
     // Compensated Dekóder meghajtása
-    feedDecoder(compensated_, HgaDecoderKind::COMPENSATED, !compensatedDecision, now);
+    feedDecoder(compensated_, !compensatedDecision, now);
 
     // Early Dekóder meghajtása
-    feedDecoder(early_, HgaDecoderKind::EARLY, !compensatedDecision, now);
+    feedDecoder(early_, !compensatedDecision, now);
 }
 
+/**
+ * @brief Feldolgozza az érkező mintát.
+ *
+ * @param sample A feldolgozandó minta.
+ */
 void HgaReceiver::processSample(uint8_t sample) {
+
 #ifdef __DEBUG__
     HgaDiagnostics::sample(sample);
 #endif
+
     int32_t low, high;
-    if (!goertzel_.push(sample, low, high))
+
+    // Ha a Goertzel algoritmus nem tudott új értéket szolgáltatni, kilépünk.
+    if (!goertzel_.push(sample, low, high)) {
         return;
+    }
+
     uint32_t now = millis();
+
+    // Carrier detektor frissítése minden 8. mintánál
     if (++carrierTick_ == 8) {
         carrierTick_ = 0;
         uint32_t acEnergy;
+
+        // AC energia lekérdezése
         if (goertzel_.acEnergy(acEnergy)) {
             receptionPresent_ = carrierDetector_.push(low, high, acEnergy);
+
 #ifdef __DEBUG__
             HgaDiagnostics::acEnergy(acEnergy);
 #endif
         }
     }
+
+    // Goetzel energia feldolgozása
     processEnergy(low, high, now);
 }
 
 /**
  * @brief A vevő állapotának alaphelyzetbe állítása.
+ *
  * @param invalidateSynchronization Ha true, a szinkronizáció érvénytelenítése is megtörténik.
  */
 void HgaReceiver::reset(bool invalidateSynchronization) {
@@ -133,8 +165,11 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
     carrierDetector_.reset();
     carrierTick_ = 0;
     receptionPresent_ = false;
-    if (invalidateSynchronization)
+    if (invalidateSynchronization) {
         streamHealthy_ = false;
+    }
+
+    // Reseteljük a dekódereket
     normal_.reset();
     inverted_.reset();
     compensated_.reset();
@@ -143,6 +178,7 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
 
 /**
  * @brief A vevő órájának előrehaladása.
+ *
  * @param now Az aktuális idő milliszekundumban.
  */
 void HgaReceiver::advanceClock(uint32_t now) {

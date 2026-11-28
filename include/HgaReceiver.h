@@ -62,13 +62,12 @@ class HgaReceiver {
 
     /**
      * @brief A dekóder táplálása a vevő számára.
-     * 
+     *
      * @param decoder A dekódoló példánya.
-     * @param kind A dekódoló típusa.
      * @param bit A feldolgozandó bit.
      * @param now Az aktuális idő milliszekundumban.
      */
-    void feedDecoder(HgaDecoder &decoder, HgaDecoderKind kind, bool bit, uint32_t now);
+    void feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now);
 
     /**
      * @brief A vevő által kapott idő eltárolása.
@@ -81,17 +80,10 @@ class HgaReceiver {
     /**
      * @brief A vevő dekódolói.
      */
-    // Normál dekódoló
-    HgaDecoder normal_;
-
-    // Inverz dekódoló
-    HgaDecoder inverted_;
-
-    // Kompenzált dekódoló
-    HgaDecoder compensated_;
-
-    // Korai dekódoló
-    HgaDecoder early_{true};
+    HgaDecoder normal_{HgaDecoderKind::NORMAL};
+    HgaDecoder inverted_{HgaDecoderKind::INVERTED};
+    HgaDecoder compensated_{HgaDecoderKind::COMPENSATED};
+    HgaDecoder early_{HgaDecoderKind::EARLY};
 
     // Goertzel algoritmus
     HgaGoertzel goertzel_;

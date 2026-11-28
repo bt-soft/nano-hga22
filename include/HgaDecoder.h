@@ -23,9 +23,12 @@ class HgaDecoder {
   public:
     /**
      * @brief Konstruktor a dekóder inicializálásához.
-     * @param earlySampling Ha true, az előzetes mintavételezést használja.
+     * @param kind A dekóder típusa; a korai változat korábbi mintavételezést használ.
      */
-    explicit HgaDecoder(bool earlySampling = false) : serial_(earlySampling) {}
+    explicit HgaDecoder(HgaDecoderKind kind) : serial_(kind == HgaDecoderKind::EARLY), kind_(kind) {}
+
+    /** @brief Visszaadja a dekóder létrehozásakor megadott típusát. */
+    HgaDecoderKind kind() const { return kind_; }
 
     /**
      * @brief A dekóder és a táviratellenőrző állapotának visszaállítása.
@@ -59,4 +62,7 @@ class HgaDecoder {
      * @brief A táviratellenőrző példánya.
      */
     HgaFrameParser parser_;
+
+    /** @brief A dekóder típusa a diagnosztikai számláláshoz. */
+    const HgaDecoderKind kind_;
 };
