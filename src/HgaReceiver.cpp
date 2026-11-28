@@ -79,6 +79,8 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
             compensated_.reset();
             early_.reset();
             signalPresent_ = false;
+
+            // Nem is megyünk tovább
             return;
         }
 
