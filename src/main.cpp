@@ -13,9 +13,14 @@
 
 #include "HgaReceiver.h"
 
-/** @brief Nokia 5110 kijelző hardveres SPI-n: D13 SCLK, D11 DIN, D6 DC,
- * D7 CE, D5 RST. A kijelző 3,3 V-os illesztést igényel. */
+// Debug mód: a soros kimenetre írja a hibákat és információkat.
+// #define __DEBUG__
+
+/** @brief Nokia 5110 kijelző hardveres SPI-n: D13 SCLK, D11 DIN, D6 DC, D7 CE, D5 RST.
+ * Néhány kijelző 3,3 V-os illesztést igényel!!
+ */
 Adafruit_PCD8544 lcd(6, 7, 5);
+
 /**
  * @brief Az időtáviratok ellenőrző- és dekódolóállapota.
  */
@@ -65,10 +70,13 @@ volatile bool adcOverflow = false;
  * Ha az előző konverzió még tart, a minta kimaradását túlcsordulásként jelzi.
  */
 ISR(TIMER2_COMPA_vect) {
-    if (ADCSRA & _BV(ADSC))
+
+    // Ellenőrizzük, hogy az előző ADC-konverzió befejeződött-e
+    if (ADCSRA & _BV(ADSC)) { // Az előző konverzió még tart
         adcOverflow = true;
-    else
-        ADCSRA |= _BV(ADSC);
+    } else {
+        ADCSRA |= _BV(ADSC); // Új konverzió indítása
+    }
 }
 
 /**
@@ -94,12 +102,13 @@ ISR(ADC_vect) {
  * A Timer2 8 kHz-enként indítja az A0 bemenet ADC-konverzióját.
  */
 static void startSampling() {
-    pinMode(9, OUTPUT);
-    TCCR1B = 0;
-    TCCR1A = _BV(COM1A0);
-    OCR1A = 59;
-    TCNT1 = 0;
-    TCCR1B = _BV(WGM12) | _BV(CS10);
+
+    pinMode(9, OUTPUT);              // D9 kimenet a helyi oszcillátorhoz
+    TCCR1B = 0;                      // Timer1 leállítása és konfigurálás előkészítése
+    TCCR1A = _BV(COM1A0);            //  OC1A átkapcsolása összehasonlításkor
+    OCR1A = 59;                      // 133 333,33 Hz-hez szükséges érték
+    TCNT1 = 0;                       // Timer1 számláló nullázása
+    TCCR1B = _BV(WGM12) | _BV(CS10); // CTC mód, prescaler = 1
 
     ADMUX = _BV(REFS0) | _BV(ADLAR);                          // AVcc referencia, balra igazított eredmény
     ADCSRA = _BV(ADEN) | _BV(ADIE) | _BV(ADPS2) | _BV(ADPS1); // ADC engedélyezése, megszakítás engedélyezése, prescaler = 64
@@ -113,22 +122,31 @@ static void startSampling() {
 
 /** @brief Az utolsó küszöb feletti KF-energia időpontja a millis() szerint. */
 static uint32_t lastSignalMs = 0;
+
 /** @brief Az utolsó érvényes időtávirat feldolgozásának időpontja. */
 static uint32_t lastFrameMs = 0;
+
 /** @brief A kijelzett másodperc kezdete a millis() időalapján. */
 static uint32_t clockBaseMs = 0;
+
 /** @brief Az utolsó szinkronizálás óta továbbjáratott helyi idő. */
 static HgaTime clockTime = {};
+
 /** @brief Igaz, ha már érkezett érvényes időtávirat. */
 static bool haveTime = false;
+
 /** @brief Van még érvényes vagy rövid ideig megtartott frekvenciadöntés. */
 static bool signalPresent = false;
+
 /** @brief Egymás utáni gyenge ablakok száma az utolsó döntés óta. */
 static uint8_t weakRun = 0;
+
 /** @brief Kísérleti vivőjelzés, a dekóder döntésétől függetlenül. */
 static bool receptionPresent = false;
+
 /** @brief A vételjelzés számításának 10 ms-os ütemezője. */
 static uint8_t carrierTick = 0;
+
 /** @brief Túlcsordulás után a következő érvényes időtáviratig hamis. */
 static bool streamHealthy = true;
 static bool lastDecision = false;
@@ -137,6 +155,37 @@ static float vccVolts = 0.0f;
 static bool vccValid = false;
 static bool vccMeasured = false;
 static uint32_t lastVccMeasurementMs = 0;
+
+/** @brief A dekóder kísérleti minimális Goertzel-energiája. */
+static const int32_t decoderEnergyThreshold = 100;
+
+#ifdef __DEBUG__
+/** @brief Egy mérési időszak vételi és dekódolási adatai. */
+struct Diagnostics {
+    uint32_t durationMs;
+    int32_t lowMax;
+    int32_t highMax;
+    uint32_t acMax;
+    uint16_t lowDecisions;
+    uint16_t highDecisions;
+    uint16_t weakWindows;
+    uint16_t clippedSamples;
+    uint16_t normalBytes;
+    uint16_t invertedBytes;
+    uint16_t compensatedBytes;
+    uint16_t earlyBytes;
+    uint16_t overflows;
+    uint16_t frames;
+    uint8_t adcMin;
+    uint8_t adcMax;
+    bool carrier;
+};
+
+static Diagnostics diagnostics = {};
+static Diagnostics diagnosticsReport = {};
+static uint32_t diagnosticsStartMs = 0;
+static uint8_t diagnosticsLine = 0;
+#endif
 
 /**
  * @brief Érvényes időtáviratból beállítja a helyi órát.
@@ -149,6 +198,9 @@ static void acceptTime(const HgaTime &received, uint32_t now) {
     lastFrameMs = now;
     haveTime = true;
     streamHealthy = true;
+#ifdef __DEBUG__
+    ++diagnostics.frames;
+#endif
 }
 
 /**
@@ -160,10 +212,24 @@ static void acceptTime(const HgaTime &received, uint32_t now) {
 static void processEnergy(int32_t low, int32_t high, uint32_t now) {
     int32_t level = low > high ? low : high;
 
+#ifdef __DEBUG__
+    if (low > diagnostics.lowMax)
+        diagnostics.lowMax = low;
+    if (high > diagnostics.highMax)
+        diagnostics.highMax = high;
+    if (level < decoderEnergyThreshold)
+        ++diagnostics.weakWindows;
+    else if (high > low)
+        ++diagnostics.highDecisions;
+    else
+        ++diagnostics.lowDecisions;
+#endif
+
     bool highDecision, compensatedDecision;
-    if (level < 200) {
-        if (!signalPresent)
+    if (level < decoderEnergyThreshold) {
+        if (!signalPresent) {
             return;
+        }
         if (++weakRun > 2) {
             serialDecoder.reset();
             parser.reset();
@@ -189,21 +255,33 @@ static void processEnergy(int32_t low, int32_t high, uint32_t now) {
     }
     uint8_t byteValue;
     if (serialDecoder.push(highDecision, byteValue)) {
+#ifdef __DEBUG__
+        ++diagnostics.normalBytes;
+#endif
         HgaTime received;
         if (parser.push(byteValue, received, now))
             acceptTime(received, now);
     }
     if (invertedSerialDecoder.push(!highDecision, byteValue)) {
+#ifdef __DEBUG__
+        ++diagnostics.invertedBytes;
+#endif
         HgaTime received;
         if (invertedParser.push(byteValue, received, now))
             acceptTime(received, now);
     }
     if (compensatedSerialDecoder.push(!compensatedDecision, byteValue)) {
+#ifdef __DEBUG__
+        ++diagnostics.compensatedBytes;
+#endif
         HgaTime received;
         if (compensatedParser.push(byteValue, received, now))
             acceptTime(received, now);
     }
     if (earlySerialDecoder.push(!compensatedDecision, byteValue)) {
+#ifdef __DEBUG__
+        ++diagnostics.earlyBytes;
+#endif
         HgaTime received;
         if (earlyParser.push(byteValue, received, now))
             acceptTime(received, now);
@@ -216,13 +294,21 @@ static void processEnergy(int32_t low, int32_t high, uint32_t now) {
  * A 135 430/135 770 Hz-es bemeneti frekvenciákból a 133 333,33 Hz-es
  * keverőjellel névleg 2096,67/2436,67 Hz lesz. A detektor a korábban mért
  * 1900 Hz-es csúcsra és az ebből számított 2240 Hz-re van állítva.
- * A 200-as döntési küszöb alatt legfeljebb két ablakig megtartja az utolsó döntést.
+ * A dekóder energiaküszöbe alatt legfeljebb két ablakig megtartja az utolsó döntést.
  * A vételjelzés a két frekvencia energiáját az ablak teljes energiájához
  * viszonyítja; nem azonosítja biztosan az adót.
  *
  * @param sample Az ADC balra igazított eredményének felső 8 bitje.
  */
 static void processSample(uint8_t sample) {
+#ifdef __DEBUG__
+    if (sample < diagnostics.adcMin)
+        diagnostics.adcMin = sample;
+    if (sample > diagnostics.adcMax)
+        diagnostics.adcMax = sample;
+    if (sample == 0 || sample == 255)
+        ++diagnostics.clippedSamples;
+#endif
     int32_t low, high;
     if (!goertzel.push(sample, low, high))
         return;
@@ -230,8 +316,13 @@ static void processSample(uint8_t sample) {
     if (++carrierTick == 8) {
         carrierTick = 0;
         uint32_t acEnergy;
-        if (goertzel.acEnergy(acEnergy))
+        if (goertzel.acEnergy(acEnergy)) {
             receptionPresent = carrierDetector.push(low, high, acEnergy);
+#ifdef __DEBUG__
+            if (acEnergy > diagnostics.acMax)
+                diagnostics.acMax = acEnergy;
+#endif
+        }
     }
     processEnergy(low, high, now);
 }
@@ -247,8 +338,9 @@ static void resetReceiverState(bool invalidateSynchronization = true) {
     carrierDetector.reset();
     carrierTick = 0;
     receptionPresent = false;
-    if (invalidateSynchronization)
+    if (invalidateSynchronization) {
         streamHealthy = false;
+    }
     serialDecoder.reset();
     parser.reset();
     invertedSerialDecoder.reset();
@@ -264,6 +356,9 @@ static void resetReceiverState(bool invalidateSynchronization = true) {
  */
 static void serviceSamples() {
     if (adcOverflow) {
+#ifdef __DEBUG__
+        ++diagnostics.overflows;
+#endif
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             adcRead = adcWrite;
             adcOverflow = false;
@@ -277,6 +372,79 @@ static void serviceSamples() {
         processSample(sample);
     }
 }
+
+#ifdef __DEBUG__
+/**
+ * @brief A soros diagnosztikát kezeli a mintavétel blokkolása nélkül.
+ *
+ * Egy sor csak akkor kerül az adópufferbe, ha a teljes sor biztosan elfér benne.
+ */
+static void serviceDiagnostics(uint32_t now) {
+
+    // Másodpercenként rissíti a diagnosztikai adatokat.
+    if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
+        diagnostics.durationMs = now - diagnosticsStartMs;
+        diagnostics.carrier = receptionPresent;
+        diagnosticsReport = diagnostics;
+        diagnostics = {};
+        diagnostics.adcMin = 255;
+        diagnosticsStartMs = now;
+        diagnosticsLine = 1;
+    }
+    if (diagnosticsLine == 0 || Serial.availableForWrite() < 63)
+        return;
+
+    switch (diagnosticsLine++) {
+        case 1:
+            Serial.print(F("Mérés: ms="));
+            Serial.print(diagnosticsReport.durationMs);
+            Serial.print(F(" vivő="));
+            Serial.print(diagnosticsReport.carrier);
+            Serial.print(F(" AC-csúcs="));
+            Serial.println(diagnosticsReport.acMax);
+            break;
+        case 2:
+            Serial.print(F("ADC: min="));
+            Serial.print(diagnosticsReport.adcMin);
+            Serial.print(F(" max="));
+            Serial.print(diagnosticsReport.adcMax);
+            Serial.print(F(" szélső="));
+            Serial.println(diagnosticsReport.clippedSamples);
+            break;
+        case 3:
+            Serial.print(F("FSK-csúcs: alsó="));
+            Serial.print(diagnosticsReport.lowMax);
+            Serial.print(F(" felső="));
+            Serial.println(diagnosticsReport.highMax);
+            break;
+        case 4:
+            Serial.print(F("Ablak: alsó="));
+            Serial.print(diagnosticsReport.lowDecisions);
+            Serial.print(F(" felső="));
+            Serial.print(diagnosticsReport.highDecisions);
+            Serial.print(F(" gyenge="));
+            Serial.println(diagnosticsReport.weakWindows);
+            break;
+        case 5:
+            Serial.print(F("Bájt: normál="));
+            Serial.print(diagnosticsReport.normalBytes);
+            Serial.print(F(" ford.="));
+            Serial.print(diagnosticsReport.invertedBytes);
+            Serial.print(F(" komp.="));
+            Serial.print(diagnosticsReport.compensatedBytes);
+            Serial.print(F(" korai="));
+            Serial.println(diagnosticsReport.earlyBytes);
+            break;
+        case 6:
+            Serial.print(F("Túlcsordulás="));
+            Serial.print(diagnosticsReport.overflows);
+            Serial.print(F(" időtávirat="));
+            Serial.println(diagnosticsReport.frames);
+            diagnosticsLine = 0;
+            break;
+    }
+}
+#endif
 
 /**
  * @brief Blokkoló ADC-konverziót végez, amikor az ADC-megszakítás le van tiltva.
@@ -322,6 +490,7 @@ static bool readVccInVolts(float &volts) {
     static_cast<void>(readAdcConversion());
     ADCSRA = savedAdcsra | _BV(ADIF);
 
+    // Mintavételezés feldolgozása a Vcc mérés után
     serviceSamples();
     resetReceiverState(false);
 
@@ -369,6 +538,7 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
         lcd.setTextColor(carrierPresent ? WHITE : BLACK);
         lcd.setCursor(1, 4);
         lcd.print(F("Carrier"));
+        // Mintavételezés feldolgozása a vivőjelzés rajzolása után
         serviceSamples();
     }
     if (updateSync) {
@@ -376,6 +546,7 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
         lcd.setTextColor(synced ? WHITE : BLACK);
         lcd.setCursor(33, 4);
         lcd.print(F("Sync"));
+        // Mintavételezés feldolgozása a szinkronjelzés rajzolása után
         serviceSamples();
     }
     if (updateVoltage) {
@@ -388,8 +559,10 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
         } else {
             lcd.print(F("ERR"));
         }
+        // Mintavételezés feldolgozása a tápfeszültség rajzolása után
         serviceSamples();
     }
+
     if (drawSeparators) {
         lcd.drawFastVLine(30, 0, 7, BLACK);
         lcd.drawFastVLine(52, 0, 7, BLACK);
@@ -410,6 +583,8 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
  */
 static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, bool updateSeparator, bool updateTens, bool updateOnes) {
     lcd.setFont();
+
+    // Óra és perc frissítése a kijelzőn
     if (updateHoursMinutes) {
         lcd.setTextSize(2);
         lcd.setTextColor(BLACK, WHITE);
@@ -421,23 +596,32 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
             digits[3] = '0' + time.minute / 10;
             digits[4] = '0' + time.minute % 10;
         }
+
+        // Mintavételezés feldolgozása az óra és perc rajzolása után
         for (uint8_t i = 0; i < 5; ++i) {
             lcd.write(digits[i]);
             serviceSamples();
         }
     }
 
+    // Másodperc frissítése a kijelzőn
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK);
+
+    // Másodperc előtti kettőspont frissítése
     if (updateSeparator) {
         lcd.setCursor(64, 25);
         lcd.print(':');
     }
+
+    // Tizes számjegy frissítése
     if (updateTens) {
         lcd.fillRect(70, 25, 5, 7, WHITE);
         lcd.setCursor(70, 25);
         lcd.print(valid ? static_cast<char>('0' + time.second / 10) : '-');
     }
+
+    // Egyes számjegy frissítése
     if (updateOnes) {
         lcd.fillRect(76, 25, 5, 7, WHITE);
         lcd.setCursor(76, 25);
@@ -453,23 +637,36 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
  * @param valid Igaz, ha az idő érvényes.
  */
 static void drawDate(const HgaTime &time, bool valid) {
+
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK, WHITE);
     lcd.setCursor(0, 39);
+
     if (valid) {
+
+        // Év, hónap és nap kirajzolása a kijelzőn
         lcd.print(time.year);
         serviceSamples();
+
+        // Hónap kirajzolása előtt a nullát hozzáadjuk, ha szükséges
         lcd.print('.');
-        if (time.month < 10)
+        if (time.month < 10) {
             lcd.print('0');
+        }
         lcd.print(time.month);
         serviceSamples();
+
+        // Nap kirajzolása előtt a nullát hozzáadjuk, ha szükséges
         lcd.print('.');
-        if (time.day < 10)
+        if (time.day < 10) {
             lcd.print('0');
+        }
         lcd.print(time.day);
         serviceSamples();
+
     } else {
+
+        // Érvénytelen dátum esetén kötőjelekkel jelöljük a helyeket
         for (uint8_t i = 0; i < 10; ++i) {
             lcd.write(i == 4 || i == 7 ? '.' : '-');
             serviceSamples();
@@ -496,6 +693,8 @@ static void drawDisplay(uint32_t now) {
     bool carrierChanged = !statusInitialized || previousCarrier != carrierPresent;
     bool syncChanged = !statusInitialized || previousSync != synced;
     bool voltageChanged = !statusInitialized || previousVoltageHundredths != voltageHundredths;
+
+    // Ha a státusz, szinkron vagy feszültség változott, frissítjük a státuszsávot
     if (carrierChanged || syncChanged || voltageChanged) {
         drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, !statusInitialized);
         serviceSamples();
@@ -512,6 +711,8 @@ static void drawDisplay(uint32_t now) {
     bool hoursMinutesChanged = timeValidityChanged || (showTime && (previousTime.hour != shownTime.hour || previousTime.minute != shownTime.minute));
     bool secondsTensChanged = timeValidityChanged || (showTime && previousTime.second / 10 != shownTime.second / 10);
     bool secondsOnesChanged = timeValidityChanged || (showTime && previousTime.second % 10 != shownTime.second % 10);
+
+    // Ha az idő változott, frissítjük az időterületet
     if (hoursMinutesChanged || secondsTensChanged || secondsOnesChanged) {
         drawTime(shownTime, showTime, hoursMinutesChanged, !timeInitialized, secondsTensChanged, secondsOnesChanged);
         serviceSamples();
@@ -523,6 +724,8 @@ static void drawDisplay(uint32_t now) {
     static bool dateInitialized = false;
     static bool previousDateValid = false;
     static HgaTime previousDate = {};
+
+    // Ha a dátum változott, frissítjük a dátumterületet
     if (!dateInitialized || previousDateValid != showTime || (showTime && (previousDate.year != shownTime.year || previousDate.month != shownTime.month || previousDate.day != shownTime.day))) {
         drawDate(shownTime, showTime);
         serviceSamples();
@@ -537,6 +740,14 @@ static void drawDisplay(uint32_t now) {
  *
  */
 void setup() {
+#ifdef __DEBUG__
+    Serial.begin(115200);
+#endif
+
+    // Elindítjuk a mintavátelezést, és a keverőt is inicializáljuk.
+    // A Spalsh alatt is csipogjon a rádió
+    startSampling();
+
     lcd.begin();
     lcd.setContrast(65);
     lcd.setRotation(2);
@@ -556,7 +767,11 @@ void setup() {
     lcd.setFont();
     lcd.drawFastHLine(0, 8, 84, BLACK);
     lcd.display();
-    startSampling();
+
+#ifdef __DEBUG__
+    diagnostics.adcMin = 255;
+    diagnosticsStartMs = millis();
+#endif
 }
 
 /**
@@ -566,8 +781,12 @@ void setup() {
  * a dekódereket; új érvényes táviratig nem jelez szinkronállapotot.
  */
 void loop() {
+
+    // Mintavételezés feldolgozása
     serviceSamples();
+
     uint32_t now = millis();
+    // Vcc mérés 60 másodpercenként
     if (!vccMeasured || static_cast<uint32_t>(now - lastVccMeasurementMs) >= 60000UL) {
         lastVccMeasurementMs = now;
         vccMeasured = true;
@@ -575,6 +794,12 @@ void loop() {
         now = millis();
     }
     advanceClock(now);
+
+#ifdef __DEBUG__
+    serviceDiagnostics(now);
+#endif
+
+    // Kijelző frissítése másodpercenként
     static uint32_t lastDisplay = 0;
     if (static_cast<uint32_t>(now - lastDisplay) >= 1000) {
         lastDisplay = now;
