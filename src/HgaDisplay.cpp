@@ -136,7 +136,7 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
     if (updateHoursMinutes) {
         lcd.setTextSize(2);
         lcd.setTextColor(BLACK, WHITE);
-        lcd.setCursor(0, 18);
+        lcd.setCursor(0, 13);
         char digits[] = "--:--";
         if (valid) {
             digits[0] = '0' + time.hour / 10;
@@ -158,21 +158,21 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
 
     // Másodperc előtti kettőspont frissítése
     if (updateSeparator) {
-        lcd.setCursor(64, 25);
+        lcd.setCursor(64, 20);
         lcd.print(':');
     }
 
     // Tizes számjegy frissítése
     if (updateTens) {
-        lcd.fillRect(70, 25, 5, 7, WHITE);
-        lcd.setCursor(70, 25);
+        lcd.fillRect(70, 20, 5, 7, WHITE);
+        lcd.setCursor(70, 20);
         lcd.print(valid ? static_cast<char>('0' + time.second / 10) : '-');
     }
 
     // Egyes számjegy frissítése
     if (updateOnes) {
-        lcd.fillRect(76, 25, 5, 7, WHITE);
-        lcd.setCursor(76, 25);
+        lcd.fillRect(76, 20, 5, 7, WHITE);
+        lcd.setCursor(76, 20);
         lcd.print(valid ? static_cast<char>('0' + time.second % 10) : '-');
     }
     lcd.display();
@@ -188,7 +188,7 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
 
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK, WHITE);
-    lcd.setCursor(0, 39);
+    lcd.setCursor(0, 34);
 
     if (valid) {
 
