@@ -15,9 +15,8 @@ void begin();
 void sample(uint8_t value);
 void energy(int32_t low, int32_t high);
 void acEnergy(uint32_t value);
-void agc(uint8_t pwm, uint8_t level, bool nearRail);
 void overflow();
 void decoded(HgaDecoderKind kind, HgaDecodeResult result);
-void service(uint32_t now, bool carrier);
+void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching);
 } // namespace HgaDiagnostics
 #endif

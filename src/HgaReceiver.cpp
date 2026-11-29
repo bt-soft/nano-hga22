@@ -16,6 +16,9 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     lastFrameMs_ = now;
     haveTime_ = true;
     streamHealthy_ = true;
+#if HGA_AUTO_TUNE
+    autoTuner_.confirm();
+#endif
 }
 
 /**
@@ -138,6 +141,14 @@ void HgaReceiver::processSample(uint8_t sample) {
 
     uint32_t now = millis();
 
+#if HGA_AUTO_TUNE
+    if (autoTuner_.push(goertzel_, now, haveTime_, lastFrameMs_)) {
+        goertzel_.setLowFrequency(autoTuner_.lowFrequency());
+        reset(false);
+        return;
+    }
+#endif
+
     // Carrier detektor frissítése minden 8. mintánál
     if (++carrierTick_ == 8) {
         carrierTick_ = 0;
@@ -164,6 +175,9 @@ void HgaReceiver::processSample(uint8_t sample) {
  */
 void HgaReceiver::reset(bool invalidateSynchronization) {
     goertzel_.reset();
+#if HGA_AUTO_TUNE
+    autoTuner_.resetScan();
+#endif
     signalPresent_ = false;
     weakRun_ = 0;
     carrierDetector_.reset();

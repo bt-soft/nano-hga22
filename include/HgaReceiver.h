@@ -3,6 +3,10 @@
 #include "HgaCarrierDetector.h"
 #include "HgaDecoder.h"
 #include "HgaGoertzel.h"
+#include "defines.h"
+#if HGA_AUTO_TUNE
+#include "HgaAutoTuner.h"
+#endif
 
 /**
  * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
@@ -43,6 +47,40 @@ class HgaReceiver {
      * @return Igaz, ha van hordozójel, hamis egyébként.
      */
     bool carrierPresent() const { return receptionPresent_; }
+
+    uint16_t lowFrequency() const {
+#if HGA_AUTO_TUNE
+        return autoTuner_.lowFrequency();
+#else
+        return 1900;
+#endif
+    }
+
+    bool tuningAttempted() const {
+#if HGA_AUTO_TUNE
+        return autoTuner_.attempted();
+#else
+        return false;
+#endif
+    }
+
+    bool tuningConfirmed(uint32_t now) const {
+#if HGA_AUTO_TUNE
+        return autoTuner_.confirmed() && haveTime_ && static_cast<uint32_t>(now - lastFrameMs_) < 30000UL;
+#else
+        (void)now;
+        return false;
+#endif
+    }
+
+    bool tuningSearching(uint32_t now) const {
+#if HGA_AUTO_TUNE
+        return autoTuner_.searching(now, haveTime_, lastFrameMs_);
+#else
+        (void)now;
+        return false;
+#endif
+    }
 
     /**
      * @brief Ellenőrzi, hogy a vevő szinkronban van-e az aktuális idővel.
@@ -87,6 +125,10 @@ class HgaReceiver {
 
     // Goertzel algoritmus
     HgaGoertzel goertzel_;
+
+#if HGA_AUTO_TUNE
+    HgaAutoTuner autoTuner_;
+#endif
 
     // Hordozójel detektor
     HgaCarrierDetector carrierDetector_;

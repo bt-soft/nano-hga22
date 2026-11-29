@@ -22,11 +22,15 @@ struct Diagnostics {
     uint16_t frames;
     uint8_t adcMin;
     uint8_t adcMax;
-    uint8_t agcPwm;
-    uint8_t agcLevel;
-    bool agcNearRail;
-    bool agcValid;
+#if HGA_AUTO_TUNE
+    uint16_t lowFrequency;
+#endif
     bool carrier;
+#if HGA_AUTO_TUNE
+    bool tuningAttempted;
+    bool tuningConfirmed;
+    bool tuningSearching;
+#endif
 };
 
 struct FrameCounts {
@@ -76,13 +80,6 @@ void acEnergy(uint32_t value) {
         diagnostics.acMax = value;
 }
 
-void agc(uint8_t pwm, uint8_t level, bool nearRail) {
-    diagnostics.agcPwm = pwm;
-    diagnostics.agcLevel = level;
-    diagnostics.agcNearRail = nearRail;
-    diagnostics.agcValid = true;
-}
-
 void overflow() { ++diagnostics.overflows; }
 
 /**
@@ -120,10 +117,22 @@ void decoded(HgaDecoderKind kind, HgaDecodeResult result) {
         ++diagnostics.frames;
 }
 
-void service(uint32_t now, bool carrier) {
+void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching) {
+#if !HGA_AUTO_TUNE
+    (void)lowFrequency;
+    (void)tuningAttempted;
+    (void)tuningConfirmed;
+    (void)tuningSearching;
+#endif
     if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
         diagnostics.durationMs = now - diagnosticsStartMs;
         diagnostics.carrier = carrier;
+#if HGA_AUTO_TUNE
+        diagnostics.lowFrequency = lowFrequency;
+        diagnostics.tuningAttempted = tuningAttempted;
+        diagnostics.tuningConfirmed = tuningConfirmed;
+        diagnostics.tuningSearching = tuningSearching;
+#endif
         diagnosticsReport = diagnostics;
         frameCountsReport = frameCounts;
         diagnostics = {};
@@ -192,20 +201,26 @@ void service(uint32_t now, bool carrier) {
             Serial.print(frameCountsReport.compensated);
             Serial.print(F(" korai="));
             Serial.println(frameCountsReport.early);
+#if !HGA_AUTO_TUNE
+            diagnosticsLine = 0;
+#endif
             break;
+#if HGA_AUTO_TUNE
         case 9:
-            if (diagnosticsReport.agcValid) {
-                Serial.print(F("AGC: PWM="));
-                Serial.print(diagnosticsReport.agcPwm);
-                Serial.print(F(" szint="));
-                Serial.print(diagnosticsReport.agcLevel);
-                Serial.print(F(" szélen="));
-                Serial.println(diagnosticsReport.agcNearRail);
-            } else {
-                Serial.println(F("AGC: nincs mérés"));
-            }
+            Serial.print(F("Hangolás: alsó="));
+            Serial.print(diagnosticsReport.lowFrequency);
+            Serial.print(F(" felső="));
+            Serial.print(diagnosticsReport.lowFrequency + 340U);
+            Serial.print(F(" Hz mód="));
+            if (diagnosticsReport.tuningConfirmed)
+                Serial.println(F("igazolt"));
+            else if (diagnosticsReport.tuningSearching)
+                Serial.println(F("keres"));
+            else
+                Serial.println(diagnosticsReport.tuningAttempted ? F("próba") : F("alap"));
             diagnosticsLine = 0;
             break;
+#endif
     }
 }
 } // namespace HgaDiagnostics

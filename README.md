@@ -21,8 +21,8 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 - [main.cpp](src/main.cpp): indítás és a rendszeres feladatok ütemezése.
 - [defines.h](include/defines.h): a közös beállítások, köztük a
   dekóderküszöb és a soros diagnosztika kapcsolója.
-- [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer,
-  az AGC PWM-vezérlése és a tápfeszültség mérése.
+- [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer
+  és a tápfeszültség mérése.
 - [HgaReceiver.cpp](src/HgaReceiver.cpp) és
   [HgaReceiver.h](include/HgaReceiver.h): a vétel, a négy dekóder és az óra
   állapotának összehangolása.
@@ -30,6 +30,7 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
   dekóderrel és táviratellenőrzővel. A változatok ugyanennek az osztálynak
   külön példányai; típusukat a létrehozáskor kapják meg és tárolják.
 - [HgaGoertzel.h](include/HgaGoertzel.h),
+  [HgaAutoTuner.h](include/HgaAutoTuner.h),
   [HgaCarrierDetector.h](include/HgaCarrierDetector.h),
   [HgaSerialDecoder.h](include/HgaSerialDecoder.h),
   [HgaFrameParser.h](include/HgaFrameParser.h) és
@@ -52,7 +53,7 @@ L1/C1/C4 antenna-kör
   → Q1 kapcsolós keverő ← D9, 133,333 kHz
   → két RC-aluláteresztő
   → U1A IF-erősítő
-  → U1D AGC-vezérelt erősítő
+  → U1D erősítő
   → A0 ADC
 ```
 
@@ -94,24 +95,21 @@ L1/C1/C4 antenna-kör
   együttes csillapítása 4 kHz-en csak kb. 8 dB, ezért az aliasgátlást
   mérés nélkül nem szabad elegendőnek tekinteni.
 
-- **U1D AGC-erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
+- **U1D erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
   neminvertáló bemenetére; R20 = 47 kΩ Vref-re előfeszít. Az U1D
   visszacsatolásában R22 = 47 kΩ és R21 = 4,7 kΩ mellett a Q3 BF256B
   is részt vesz: source-a Vref-en van, drainje C13 = 1 µF-on és
   R19 = 820 Ω-on keresztül kapcsolódik a negatív bemenethez. A Q3
-  gate-jét a D5 PWM vezérli. A D5 jelét R14 = R15 = 100 kΩ, C10 = 1 µF,
-  majd R18 = 100 kΩ és C11 = 1 µF szűri; a feszültségosztó a PWM
-  átlagát nagyjából megfelezi. A nagyobb PWM a gate-et Vref felé
-  közelíti, és a rajz szerinti fokozatban nagyobb erősítést céloz.
-  A BF256B példányszórása miatt a tényleges PWM–erősítés karakterisztika
-  csak méréssel igazolható.
+  gate-je az R18 = 100 kΩ ellenálláson keresztül kapcsolódik az R14/R15
+  osztóhoz. A firmware a D5 kimenetet állandóan alacsony szinten tartja;
+  a tényleges erősítés a Q3 jellemzőitől is függ.
 
 - **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
   osztóval előállított, névleg tápfeszültség-felező referenciát;
   C3 = 10 µF és C5 = 10 nF szűri. A felhasználó a megépített lapon
   Vref-ként kb. 2,4 V-ot mért. U1D kimenete az A0 bemenetre kerül,
-  és a jel alapvonala Vref körül van. A firmware D5-öt használja AGC-re,
-  D9-et keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző vezérlése:
+  és a jel alapvonala Vref körül van. A firmware D9-et használja
+  keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző vezérlése:
   D4 = reset, D6 = CS, D7 = D/C, D11 = DIN, D13 = SCLK; a JP2–JP6
   forraszjumper köti össze ezeket a vonalakat. A JP1 a kijelző tápját
   választja, a háttérvilágítás J1-7 lába az R23 = 390 Ω ellenálláson át
@@ -131,57 +129,12 @@ szinkronizált órát. A már elfogadott idő vételkieséskor is továbbjár,
 
 A Nano a Vcc-t induláskor, majd percenként méri az ATmega belső
 referenciájával. A mérés rövid időre leállítja a mintavételezést és
-eldobja a részleges vételi/dekóderablakot; a már beállított időt és az
-AGC PWM-értékét nem törli.
+eldobja a részleges vételi/dekóderablakot; a már beállított időt nem törli.
 
 Üzembe helyezéskor ellenőrizd a tápot és Vref-et, Q2 munkapontját, a D9
-frekvenciáját, az U1B/Q1 keverőjelét, az U1A és U1D kimenetét, valamint
-Q3 gate-feszültségét több PWM-értéknél. Az A0-n ellenőrizd a Vref körüli
+frekvenciáját, az U1B/Q1 keverőjelét, az U1A és U1D kimenetét. Az A0-n ellenőrizd a Vref körüli
 középértéket és a levágást is. Az ADC levágásmentessége nem bizonyítja,
 hogy az U1B vagy egy korábbi fokozat sem vezérlődött túl.
-
-### A kísérleti AGC működése és a log értelmezése
-
-A firmware D5-ön, `analogWrite()`-tal állítja a PWM-et; a Timer0 beállítása
-és a `millis()` időalapja megmarad. A Timer1 állítja elő a D9 keverőjelet,
-a Timer2 pedig az ADC-mintavételezés időzítését. Az AGC induláskor
-PWM = 0-ról kezd, és nem a Carrier- vagy dekódereredményből, hanem az A0
-8 bites mintáinak amplitúdójából szabályoz.
-
-Minden 2000 mintás, névleg 250 ms-os ablak végén a program kiszámítja
-`agcMax - agcMin` értékét. A jelenlegi [defines.h](include/defines.h)
-beállításai:
-
-- szint **40 alatt**: PWM +4;
-- szint **56 felett**: PWM −16;
-- ADC-sín közelében (`min <= 8` vagy `max >= 247`): PWM −64;
-- a 40–56 közötti tartományban: PWM változatlan.
-
-A PWM 0 és 255 közé korlátozott. A határokon belüli szintnél a vezérlő
-nem tér vissza nullára: megtartja azt az erősítést, amely mellett a mért
-szint a célzónába került. A bemásolt próbában a gyenge antennapozíciónál
-a szint 18–29 volt, ezért a PWM 255-ig emelkedett. Visszaforgatás után
-a szint 66-ra nőtt, így a PWM 255-ről 239-re csökkent; az ezt követő
-55-ös szint már a 40–56-os célzónában volt, ezért a PWM 239 maradt.
-Ez a log tehát visszaszabályozást mutat, de nem nullára való
-„visszaállást”.
-
-Az AGC-szint egy külön 250 ms-os ablak csúcstól csúcsig értéke. Az
-`ADC: min/max` ezzel szemben a teljes, kb. egy másodperces diagnosztikai
-időszak minimuma és maximuma; ezért a kettő különbsége nem feltétlenül
-egyezik az `AGC: szint` értékével. A szabályozás a zajra és a zavaró
-jelekre is reagálhat. A PWM érték csak a firmware vezérlőparancsa:
-a tényleges erősítésváltozást a Q3 gate-jén és az A0 jelén kell
-ellenőrizni. Túlcsorduláskor és Vcc-mérés után az AGC mérési ablaka
-törlődik, de a PWM-beállítás megmarad.
-
-Az `AGC: PWM=... szint=... szélen=...` sorban a PWM az utoljára kiadott
-vezérlőérték, a `szint` a legutóbbi teljes AGC-ablak csúcstól csúcsig
-értéke, a `szélen` pedig azt jelzi, hogy az ablak ADC-szél közelébe ért-e.
-Ha a jelentési időszakban nem készült teljes AGC-ablak, `AGC: nincs mérés`
-jelenik meg. A `szélen=0` azt jelenti, hogy az ADC nem érte el a
-programban megadott 0–8 vagy 247–255 tartományt; nem zárja ki a korábbi
-analóg fokozatok túlvezérlését.
 
 ### 1. Frekvenciaváltásokból minták
 
@@ -202,8 +155,8 @@ a különbségi frekvencia 2097 és 2437 Hz lenne. Ez a példa nem a programban
 mért vagy beállított rádiófrekvencia, és nem egyezik a Goertzel-szűrők
 1900/2240 Hz-es célfrekvenciáival. A rajzon szereplő L1/C1/C4 névleges
 értékeiből számított antennarezonancia sem bizonyítja az adó tényleges
-frekvenciáját. A pontos vivőt és a keverő utáni két hangot az elkészült
-vevőn kell megmérni.
+frekvenciáját. A pontos vivő és a keverő utáni két hang mérés nélkül nem
+ismert; a firmware a vételi mintákból próbál becslést adni.
 
 A Nano másodpercenként 8000-szer vesz mintát az A0 bemeneten, és a konverzió
 eredményének felső 8 bitjét dolgozza fel. Egy minta tehát 0 és 255 közötti
@@ -218,24 +171,77 @@ mennyire erős az egyik, illetve a másik keresett összetevő. A két eredmény
 relatív energiaérték; nem voltban vagy decibelben megadott, kalibrált
 jelszint.
 
-A jelenlegi szűrők kísérleti, korábbi vételi próbák alapján választott
-**1900 Hz** és **2240 Hz** környéki összetevőket vizsgálnak. Ezek
-szoftveres célfrekvenciák, nem a rajz alkatrészértékeiből következő,
-igazolt IF-ek. A tényleges keverési frekvenciákat még mérni kell; ha
-az A0-n mért két hang eltér, a Goertzel-együtthatókat is csak mérés után
-érdemes módosítani.
+A szűrők a korábbi vételi próbák alapján **1900 Hz** és **2240 Hz**
+célfrekvenciával indulnak. Ezek szoftveres értékek, nem a rajzból következő,
+igazolt IF-ek. A kísérleti automatikus hangolás a két frekvenciát szükség
+esetén együtt eltolja, a névleges 340 Hz-es különbséget megtartva.
 
 Mindkét szűrő egyszerre az utolsó **40 mintát**, vagyis 5 ms-nyi jelet
 vizsgál. Az ablak 10 mintánként, azaz **1,25 ms-onként** lép tovább, ezért
 az egymás utáni ablakok átfednek. Minden lépésben két szám keletkezik:
 
-- **alsó energia:** a 1900 Hz körüli összetevőre;
-- **felső energia:** a 2240 Hz körüli összetevőre.
+- **alsó energia:** az aktuális alsó célfrekvencia körüli összetevőre;
+- **felső energia:** az aktuális felső célfrekvencia körüli összetevőre.
 
 Az ablak átlaga ki van vonva a mintákból, így a mérés az egyenfeszültségű
 eltolás helyett a váltakozó összetevőre összpontosít. Mivel az ablak több
 mintát fog össze, egy frekvenciaváltás nem feltétlenül jelenik meg azonnal,
 éles lépcsőként az energiadöntésben.
+
+#### Kísérleti automatikus hangolás
+
+Az automatikus hangolás a megépített vevő A0 bemenetének mintáiból keresi
+az adott hardveren használható FSK-frekvenciapár jelöltjét. Így a
+Nano-példányok közötti eltérést műszeres hangolás nélkül is megpróbálja
+kezelni. Nem a Nano órajelét vagy a D9 keverőjelét állítja át, hanem a
+szoftveres Goertzel-szűrők célfrekvenciáit módosítja. Újraindításkor
+ismét az alapértelmezett párral indul.
+
+Az automata elsőként a bevált 1900/2240 Hz-es párral próbál venni. Ha
+indulás után 12 másodpercig, vagy az utolsó érvényes időtávirat óta
+30 másodpercig nincs új érvényes időtávirat, ritkán végzett kiegészítő
+Goertzel-mérésekkel 1200–3000 Hz között 50 Hz-es lépésekkel erős, tartós
+hangot keres. A két, egyenként kb. 1,5 másodperces pásztázás maximumának
+közel kell lennie egymáshoz. A keresés közben a dekódolás folytatódik.
+
+A talált hang először az alsó frekvencia jelöltje; a másik 340 Hz-cel
+magasabb. Ha legalább 15 másodpercig nincs érvényes időtávirat, a keresés
+ismétlődik, és hasonló csúcs esetén a fordított lehetőséget is kipróbálja
+(a talált hang a felső). Átálláskor a részleges táviratot eldobja. A
+keresést és az átállásig eltelt időt mintavesztés vagy más megszakítás
+megnövelheti.
+
+Csak egy helyes ellenőrzőösszegű és érvényes dátumú időtávirat igazolja a
+kipróbált beállítást. Egy hangos zavarójel is válhat jelöltté; az automata
+nem bizonyítja, hogy a spektrális csúcs HGA22-jel. Gyenge, elnyomott vagy a
+keresési tartományon kívüli jel, illetve a feltételezettől eltérő
+hangtávolság esetén nem garantált a vétel. Ez a módszer kísérleti, a
+megépített készüléken ellenőrizni kell a vételt és a mintatúlcsordulásokat.
+
+A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE` értékét `0`-ra
+állítva és újrafordítva a rögzített 1900/2240 Hz-es működés áll vissza;
+alapértéke `1`.
+
+#### Vételi próba két Nanóval
+
+Egy megépített vevőn, két különböző Nanóval végzett próbában:
+
+| Nano | Vételnél használt célfrekvenciák | Megfigyelés |
+|---|---|---|
+| Eredeti | 1900/2240 Hz | A kezdő beállítással érvényes időtáviratok érkeztek, áthangolás nélkül. |
+| Másik | 2075/2415 Hz | A kezdő beállítással nem érkezett érvényes időtávirat; az automatikus keresés után igen. |
+
+Mindkét esetben megjelent a `mód=igazolt` állapot, és több vételi
+alkalommal nőtt az érvényes időtáviratok számlálója. Ugyanazt a táviratot
+több dekóder is elfogadhatja, ezért a párhuzamos számlálók növekedése nem
+feltétlenül jelent külön táviratokat. A naplókban néhány túlcsordulás is
+előfordult; a hosszú távú stabilitás további próbát igényel.
+
+Az eltérés lehetséges oka a Nanók órajelének eltérése, de ezt nem mérték
+meg. A két kiválasztott pár közötti 175 Hz különbség szoftveres
+célfrekvenciákra vonatkozik, nem a tényleges FSK-hangok vagy órajelek
+pontos különbségének mérése. Az eredeti Nano kezdő párját a program nem
+optimalizálta külön, mivel azon már sikeres volt a vétel.
 
 ### 3. Mikor elég erős a jel?
 
@@ -455,7 +461,7 @@ Bájt: normál=0 ford.=8 komp.=10 korai=10
 Túlcsordulás=0 időtávirat=2
 Idő össz.: normál=0 ford.=3
 Idő össz.: komp.=4 korai=4
-AGC: PWM=239 szint=55 szélen=0
+Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
 ```
 
 - **Mérés:** az időszak tényleges hossza (jellemzően kb. 1 s), a végén
@@ -467,7 +473,7 @@ AGC: PWM=239 szint=55 szélen=0
   erősítő kimenetére vonatkoznak, nem közvetlenül az antennafeszültségre;
   az értékek az egész diagnosztikai időszakra gyűlnek. A szélső értékek
   elérése ADC-levágásra utalhat.
-- **FSK-csúcs:** a 1900 és 2240 Hz-re hangolt Goertzel-szűrők legnagyobb,
+- **FSK-csúcs:** az aktuális célfrekvenciákra hangolt Goertzel-szűrők legnagyobb,
   relatív energiája. A két maximum nem feltétlenül ugyanabban az ablakban
   keletkezik; sem ezek, sem az AC-csúcs nem kalibrált jelszint.
 - **Ablak:** az alsó, illetve felső frekvenciát erősebbnek mérő, valamint a
@@ -486,10 +492,12 @@ AGC: PWM=239 szint=55 szélen=0
   nullázódnak. Ha egy számláló nem nő, az adott idő alatt nem volt sikeres
   időtávirata; ez önmagában nem jelenti azt, hogy az adó éppen sugárzott
   időtáviratot. Ugyanazt a táviratot több dekóder is elfogadhatja.
-- **AGC:** az utolsó befejezett, 250 ms-os ablak utáni PWM-parancs,
-  az adott ablak ADC-csúcstól-csúcsig szintje és a sínközelség-jelző.
-  Ez a `szint` nem az egy másodperces ADC-minimum és -maximum különbsége,
-  és nem Goertzel-energia.
+- **Hangolás:** az aktuális alsó és felső szoftveres célfrekvencia.
+  `alap`: induló pár, még nem történt próbálkozás; `keres`: pásztázás;
+  `próba`: keresett jelölt, amelyre nincs friss érvényes időtávirat;
+  `igazolt`: a jelenlegi párral az elmúlt 30 másodpercben érvényes
+  időtávirat érkezett. Ezek nem műszerrel mért frekvenciák. A sor
+  kikapcsolt automata mellett nem jelenik meg.
 
 Összehasonlításhoz érdemes legalább 30 másodpercnyi adatot rögzíteni,
 majd a ferritantennát elfordítva újabb 30 másodpercet mérni. A soros

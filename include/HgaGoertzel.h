@@ -1,16 +1,35 @@
 #pragma once
 
+#include <math.h>
 #include <stdint.h>
+
+#include "defines.h"
 
 /**
  * @brief Két Goertzel-szűrővel méri az FSK két frekvenciájának energiáját.
  *
  * 8 kHz-es mintavételt feltételez; egy ablak 40 mintából áll, az újabb eredmények 10 mintánként készülnek.
- * A célfrekvenciák kísérletileg 1900 Hz és 2240 Hz; az energiák relatív, nem kalibrált értékek.
+ * A névleges célfrekvenciák 1900 Hz és 2240 Hz; az energiák relatív értékek.
  * A szűrők az aktuális ablak átlagával távolítják el az egyenkomponenst.
  */
 class HgaGoertzel {
   public:
+#if HGA_AUTO_TUNE
+    static int16_t coefficient(uint16_t frequency) {
+        float value = 32768.0f * cosf(6.28318530718f * frequency / 8000.0f);
+        return static_cast<int16_t>(value >= 0 ? value + 0.5f : value - 0.5f);
+    }
+
+    void setLowFrequency(uint16_t frequency) {
+        lowCoefficient_ = frequency == 1900 ? 2571 : coefficient(frequency);
+        highCoefficient_ = frequency == 1900 ? -6140 : coefficient(frequency + 340);
+    }
+
+    int32_t probe(int16_t probeCoefficient) const {
+        return energy(probeCoefficient, (sum_ + 20U) / 40U);
+    }
+#endif
+
     /** @brief Elveti az eddig gyűjtött mintákat és új ablakot kezd. */
     void reset() {
         pos_ = 0;   // ablak pozíciójának visszaállítása
@@ -49,8 +68,13 @@ class HgaGoertzel {
         }
         hop_ = 0;
         int16_t mean = (sum_ + 20U) / 40U; // Az ablak kerekített átlaga
-        low = energy(2571, mean);          // Alacsony frekvencia energiája
-        high = energy(-6140, mean);        // Magas frekvencia energiája
+#if HGA_AUTO_TUNE
+        low = energy(lowCoefficient_, mean);
+        high = energy(highCoefficient_, mean);
+#else
+        low = energy(2571, mean);
+        high = energy(-6140, mean);
+#endif
         return true;
     }
 
@@ -116,4 +140,8 @@ class HgaGoertzel {
     uint8_t count_ = 0;       // A minták száma az ablakban.
     uint8_t hop_ = 0;         // A minták közötti lépésköz.
     uint16_t sum_ = 0;        // Az ablak mintáinak összege.
+#if HGA_AUTO_TUNE
+    int16_t lowCoefficient_ = 2571;
+    int16_t highCoefficient_ = -6140;
+#endif
 };
