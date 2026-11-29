@@ -11,6 +11,21 @@
 static Adafruit_PCD8544 lcd(6, 7, 4);
 
 /**
+ * @brief Jobb oldali státusz szöveg kiírása a kijelzőre.
+ *
+ * @param text A kiírandó szöveg.
+ */
+static void printStatusRightAligned(const char *text) {
+    int16_t boundsX;
+    int16_t boundsY;
+    uint16_t textWidth;
+    uint16_t textHeight;
+    lcd.getTextBounds(text, 0, 0, &boundsX, &boundsY, &textWidth, &textHeight);
+    lcd.setCursor(84 - textWidth - boundsX, 4);
+    lcd.print(text);
+}
+
+/**
  * @brief Kirajzolja a státuszsávot a kijelzőn.
  *
  * @param carrierPresent Igaz, ha vivő érzékelhető.
@@ -43,12 +58,13 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
     if (updateVoltage) {
         lcd.fillRect(55, 0, 29, 7, WHITE);
         lcd.setTextColor(BLACK);
-        lcd.setCursor(55, 4);
         if (vccValid) {
-            lcd.print(vccVolts, 2);
-            lcd.print('V');
+            int16_t voltageHundredths = static_cast<int16_t>(vccVolts * 100.0f + 0.5f);
+            char voltageText[8];
+            snprintf(voltageText, sizeof(voltageText), "%d.%02dV", voltageHundredths / 100, voltageHundredths % 100);
+            printStatusRightAligned(voltageText);
         } else {
-            lcd.print(F("ERR"));
+            printStatusRightAligned("ERR");
         }
         // Mintavételezés feldolgozása a tápfeszültség rajzolása után
         HgaSampling::service(receiver);
