@@ -15,13 +15,13 @@ static Adafruit_PCD8544 lcd(6, 7, 4);
  *
  * @param text A kiírandó szöveg.
  */
-static void printStatusRightAligned(const char *text) {
+static void printVoltage(const char *text) {
     int16_t boundsX;
     int16_t boundsY;
     uint16_t textWidth;
     uint16_t textHeight;
     lcd.getTextBounds(text, 0, 0, &boundsX, &boundsY, &textWidth, &textHeight);
-    lcd.setCursor(84 - textWidth - boundsX, 4);
+    lcd.setCursor(84 - textWidth - boundsX, 5);
     lcd.print(text);
 }
 
@@ -75,25 +75,31 @@ static void drawCarrierIcon(bool carrierPresent) {
  * @param updateCarrier Újra kell rajzolni a vivőjelzést.
  * @param updateSync Újra kell rajzolni a szinkronjelzést.
  * @param updateVoltage Újra kell rajzolni a tápfeszültséget.
- * @param drawSeparators Ki kell rajzolni az elválasztókat.
  */
-static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateVoltage, bool drawSeparators, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateVoltage, HgaReceiver &receiver, float vccVolts, bool vccValid) {
     lcd.setTextSize(1);
     lcd.setFont(&Picopixel);
 
+    // Vivőjelzés frissítése a kijelzőn
     if (updateCarrier) {
         drawCarrierIcon(carrierPresent);
         // Mintavételezés feldolgozása a vivőjelzés rajzolása után
         HgaSampling::service(receiver);
     }
+
+    // Szinkronjelzés frissítése a kijelzőn
     if (updateSync) {
-        lcd.fillRect(32, 0, 18, 7, synced ? BLACK : WHITE);
-        lcd.setTextColor(synced ? WHITE : BLACK);
-        lcd.setCursor(33, 4);
-        lcd.print(F("Sync"));
+        lcd.fillRect(32, 0, 18, 7, WHITE);
+        lcd.drawCircle(41, 3, 3, BLACK);
+        if (synced) {
+            lcd.drawFastVLine(41, 1, 3, BLACK);
+            lcd.drawFastHLine(41, 3, 3, BLACK);
+        }
         // Mintavételezés feldolgozása a szinkronjelzés rajzolása után
         HgaSampling::service(receiver);
     }
+
+    // Tápfeszültség frissítése a kijelzőn
     if (updateVoltage) {
         lcd.fillRect(55, 0, 29, 7, WHITE);
         lcd.setTextColor(BLACK);
@@ -101,18 +107,14 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
             int16_t voltageHundredths = static_cast<int16_t>(vccVolts * 100.0f + 0.5f);
             char voltageText[8];
             snprintf(voltageText, sizeof(voltageText), "%d.%02dV", voltageHundredths / 100, voltageHundredths % 100);
-            printStatusRightAligned(voltageText);
+            printVoltage(voltageText);
         } else {
-            printStatusRightAligned("ERR");
+            printVoltage("ERR");
         }
         // Mintavételezés feldolgozása a tápfeszültség rajzolása után
         HgaSampling::service(receiver);
     }
 
-    if (drawSeparators) {
-        lcd.drawFastVLine(30, 0, 7, BLACK);
-        lcd.drawFastVLine(52, 0, 7, BLACK);
-    }
     lcd.setFont();
     lcd.display();
 }
@@ -242,7 +244,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 
     // Ha a státusz, szinkron vagy feszültség változott, frissítjük a státuszsávot
     if (carrierChanged || syncChanged || voltageChanged) {
-        drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, !statusInitialized, receiver, vccVolts, vccValid);
+        drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, receiver, vccVolts, vccValid);
         HgaSampling::service(receiver);
         statusInitialized = true;
         previousCarrier = carrierPresent;
