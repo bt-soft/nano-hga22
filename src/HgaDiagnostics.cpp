@@ -22,6 +22,10 @@ struct Diagnostics {
     uint16_t frames;
     uint8_t adcMin;
     uint8_t adcMax;
+    uint8_t agcPwm;
+    uint8_t agcLevel;
+    bool agcNearRail;
+    bool agcValid;
     bool carrier;
 };
 
@@ -70,6 +74,13 @@ void energy(int32_t low, int32_t high) {
 void acEnergy(uint32_t value) {
     if (value > diagnostics.acMax)
         diagnostics.acMax = value;
+}
+
+void agc(uint8_t pwm, uint8_t level, bool nearRail) {
+    diagnostics.agcPwm = pwm;
+    diagnostics.agcLevel = level;
+    diagnostics.agcNearRail = nearRail;
+    diagnostics.agcValid = true;
 }
 
 void overflow() { ++diagnostics.overflows; }
@@ -181,6 +192,18 @@ void service(uint32_t now, bool carrier) {
             Serial.print(frameCountsReport.compensated);
             Serial.print(F(" korai="));
             Serial.println(frameCountsReport.early);
+            break;
+        case 9:
+            if (diagnosticsReport.agcValid) {
+                Serial.print(F("AGC: PWM="));
+                Serial.print(diagnosticsReport.agcPwm);
+                Serial.print(F(" szint="));
+                Serial.print(diagnosticsReport.agcLevel);
+                Serial.print(F(" szélen="));
+                Serial.println(diagnosticsReport.agcNearRail);
+            } else {
+                Serial.println(F("AGC: nincs mérés"));
+            }
             diagnosticsLine = 0;
             break;
     }

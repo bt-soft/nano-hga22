@@ -6,8 +6,9 @@
 #include "HgaDisplay.h"
 #include "HgaReceiver.h"
 #include "HgaSampling.h"
+#include "defines.h"
 
-static Adafruit_PCD8544 lcd(6, 7, 5);
+static Adafruit_PCD8544 lcd(6, 7, 4);
 
 /**
  * @brief Kirajzolja a státuszsávot a kijelzőn.

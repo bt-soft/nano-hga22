@@ -21,8 +21,8 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 - [main.cpp](src/main.cpp): indítás és a rendszeres feladatok ütemezése.
 - [defines.h](include/defines.h): a közös beállítások, köztük a
   dekóderküszöb és a soros diagnosztika kapcsolója.
-- [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer
-  és a tápfeszültség mérése.
+- [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer,
+  az AGC PWM-vezérlése és a tápfeszültség mérése.
 - [HgaReceiver.cpp](src/HgaReceiver.cpp) és
   [HgaReceiver.h](include/HgaReceiver.h): a vétel, a négy dekóder és az óra
   állapotának összehangolása.
@@ -42,16 +42,22 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 
 A [kapcsolási rajz](KiCad/Nano-HGA22-Clock/Nano-HGA22-Clock.kicad_sch)
 építési és mérési prototípus, nem bemért vagy igazolt végleges kapcsolás.
-A nyomtatott áramköri terv és a firmware még nincs hozzá igazítva.
+A nyomtatott áramköri terv még nincs hozzá igazítva; a firmware új
+hardverhez készített változata még nincs a prototípuson kipróbálva.
 
 - Az antenna C1 = 2,2 nF és C2 = 10–40 pF kondenzátorral hangolt; a
   ferritantenna tényleges induktivitása és rezonanciája mérendő. Q2 BF256B
-  source-követő: drainje +5 V-on van, source-ellenállása R9 = 2,2 kΩ.
+  source-követő: drainje +5 V-on van, source-ellenállása R4 = 2,2 kΩ.
   Elsősorban impedanciát illeszt, nem biztosít tízszeres feszültségerősítést.
   A munkapont a tranzisztor példányszórása miatt ellenőrzendő.
-- U1B rádiófrekvenciás MFB-sávszűrője R13 = 4,7 kΩ, R14 = 3 kΩ,
-  R17 = 47 kΩ és C12 = C13 = 110 pF értékű. Példaként 500 Ω-os, tisztán
-  ellenállásos source-kimeneti impedanciával, a C7 = 10 nF csatolással
+
+- U1B rádiófrekvenciás MFB-sávszűrője 
+  https://analogcircuitdesign.com/multi-feedback-band-pass-filter-calculator/
+  https://quickboards.org/tools/multiple-feedback-band-pass-filter-calculator/
+
+  R11 = 4,7 kΩ, R12 = 3 kΩ,
+  R14 = 47 kΩ és C10 = C11 = 110 pF értékű. Példaként 500 Ω-os, tisztán
+  ellenállásos source-kimeneti impedanciával, a C6 = 10 nF csatolással
   és az [MCP604](https://www.microchip.com/en-us/product/MCP604) tipikus
   2,8 MHz-es erősítés-sávszélesség szorzóját használó egypólusú
   opampközelítéssel az átviteli csúcs kb. 135,7 kHz és 4,3-szoros. Ez a
@@ -59,13 +65,15 @@ A nyomtatott áramköri terv és a firmware még nincs hozzá igazítva.
   Ideális opamppal, egyébként azonos feltételekkel a csúcs kb. 153 kHz:
   ez mutatja, mennyire függ a hangolás az opamp frekvenciafüggésétől.
   A FET tényleges, frekvenciafüggő impedanciája és az alkatrésztűrések
-  miatt a csúcs mérendő. C12 és C13 lehetőleg stabil C0G/NP0 típusú.
-  R31 = 2,2 kΩ választja le a keverő kapacitív terhelését. Q1 BS170.
-- U1C másodrendű Sallen–Key aluláteresztője R10 = R12 = 24 kΩ,
-  C9 = 6,2 nF, C11 = 1 nF, R16 = 10 kΩ, R19 = 91 kΩ értékű.
+  miatt a csúcs mérendő. C10 és C11 lehetőleg stabil C0G/NP0 típusú.
+  R19 = 2,2 kΩ választja le a keverő kapacitív terhelését. Q1 BS170.
+
+
+- U1C másodrendű Sallen–Key aluláteresztője R6 = R10 = 24 kΩ,
+  C7 = 6,2 nF, C9 = 1 nF, R13 = 10 kΩ, R16 = 91 kΩ értékű.
   Az ideális, különálló fokozat kisfrekvenciás erősítése 10,1-szeres,
-  sajátfrekvenciája kb. 2,66 kHz, Q-ja 0,75. A C5 = 100 nF csatolás és
-  az R29 = 100 kΩ előfeszítés a teljes átvitelt is befolyásolja. Ideális,
+  sajátfrekvenciája kb. 2,66 kHz, Q-ja 0,75. A C4 = 100 nF csatolás és
+  az R5 = 100 kΩ előfeszítés a teljes átvitelt is befolyásolja. Ideális,
   kis impedanciájú jelforrással számolva az erősítés kb. 9,0-szeres
   2097 Hz-en és 8,1-szeres 2437 Hz-en; a kapcsolós keverő tényleges
   impedanciája további eltérést okoz. A nagy erősítésű Sallen–Key szűrő
@@ -75,7 +83,7 @@ A nyomtatott áramköri terv és a firmware még nincs hozzá igazítva.
   ideális ellenálláshatárokkal az erősítés kb. 4,7–47-szeres. A gate
   szűrt PWM-je 0 V és körülbelül Vref között változhat; a FET szórása,
   nemlinearitása és lezárhatósága miatt ez a tartomány nem garantált.
-  C10 nem polarizált 1 µF-os kondenzátor. R15 = 866 Ω és R20 = 37 kΩ
+  C12 nem polarizált 1 µF-os kondenzátor. R15 = 866 Ω és R20 = 37 kΩ
   nem E24-es érték: ezek az AGC-hez tartoznak, nem az átméretezett
   szűrőkhöz.
 - U1D kimenete közvetlenül a Nano A0 bemenetére kerül, a jel középértéke
@@ -90,9 +98,43 @@ gate-, source- és drain-feszültsége; majd a D9 keverőjelet, U1B és U1C
 kimenetét, Q3 gate-feszültségét és az A0 jelét érdemes ellenőrizni.
 Vizsgálni kell a levágást, a tényleges frekvenciákat és az AGC működését
 különböző jelszinteken. A DSO138 rádiófrekvenciás amplitúdó- és
-szűrőmérése korlátozott pontosságú lehet. A régi firmware a kijelző
-resetjét még D5-ön kezeli, miközben az új rajzon az D4-re, az AGC PWM-je
-pedig D5-re került; a firmware módosítása külön lépés.
+szűrőmérése korlátozott pontosságú lehet. A kijelző resetje D4-en, az
+AGC PWM-je D5-ön van. A firmware ezt a lábkiosztást használja.
+
+### A kísérleti AGC működése
+
+A D5 PWM-je az R7/R8 osztón és a C5/R9/C8 szűrésen át vezérli Q3
+gate-jét. Az Arduino Timer0 eredeti PWM-beállítása és a `millis()`
+időalap megmarad; a Timer1 keverőjele és a Timer2 mintavételezése
+változatlan. A nagyobb PWM-kitöltés a rajz szerinti kapcsolásban nagyobb
+U1D-erősítést céloz. Induláskor a kitöltés nulla, vagyis az AGC a
+kisebb erősítés felől indul.
+
+A program 2000 egymást követő ADC-mintából, azaz 250 ms-onként meghatározza
+a legnagyobb és a legkisebb 8 bites érték különbségét. Ez a csúcstól
+csúcsig terjedő szint az egyenfeszültségű eltolástól független. Ha a
+szint 36 alatt van, a PWM 4 lépéssel nő; 56 felett 16 lépéssel csökken.
+Ha a minta 0–8 vagy 247–255 közé kerül, a PWM 64 lépéssel csökken.
+A PWM értéke 0 és 255 között marad. A jelenlegi, kísérleti 36–56-os
+céltartományt és a lépésközöket a [defines.h](include/defines.h) fájl
+adja meg; ezek kísérleti kiindulóértékek, nem helyettesítik a hardveres
+mérést.
+
+A szabályozás a teljes ADC-jelet nézi, ezért a zaj vagy egy zavaró jel
+is csökkentheti az erősítést. Az ADC-n látható szint nem bizonyítja,
+hogy egy korábbi fokozat nem vezérlődött túl. Túlcsorduláskor és
+tápfeszültség-mérés után a részben összegyűjtött AGC-ablak törlődik,
+az aktuális PWM viszont megmarad.
+
+Bekapcsolt soros diagnosztikánál az `AGC: PWM=... szint=... szélen=...`
+sor az utolsó befejezett ablak után beállított PWM-et, az ablakban mért
+csúcstól csúcsig terjedő szintet és a szélsőérték közelségét jelzi.
+Ha a jelentési időszakban nem készült teljes ablak, `AGC: nincs mérés`
+jelenik meg.
+Ha a `szélen` tartósan 1 és a PWM már 0, az AGC nem tudja tovább
+csökkenteni az erősítést; ellenőrizni kell a jelalakot és az
+előfeszítéseket. Az üzembe helyezéskor a Q3 gate-feszültségét és az A0
+jelalakját különböző jelszinteken is mérni kell.
 
 ### 1. Frekvenciaváltásokból minták
 
@@ -121,10 +163,11 @@ mennyire erős az egyik, illetve a másik keresett összetevő. A két eredmény
 relatív energiaérték; nem voltban vagy decibelben megadott, kalibrált
 jelszint.
 
-A jelenlegi szűrők **1900 Hz** és **2240 Hz** környékét vizsgálják.
-Ezek kísérleti beállítások: az alsó frekvencia korábbi mérésből, a felső
-az attól 340 Hz-re lévő második frekvencia feltételezéséből származik.
-Nem szabad őket összekeverni a fenti névleges keverési eredményekkel.
+A jelenlegi szűrők kísérleti, korábbi vételi próbák alapján választott
+**1900 Hz** és **2240 Hz** környéki összetevőket vizsgálnak. A korábban
+feltételezett 135430 Hz-es és 135770 Hz-es rádiófrekvenciák, valamint a
+133333 Hz-es keverőjel különbsége 2097 Hz és 2437 Hz lenne; a tényleges
+keverési frekvenciákat mérés még nem igazolta.
 
 Mindkét szűrő egyszerre az utolsó **40 mintát**, vagyis 5 ms-nyi jelet
 vizsgál. Az ablak 10 mintánként, azaz **1,25 ms-onként** lép tovább, ezért

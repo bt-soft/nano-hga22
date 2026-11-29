@@ -11,6 +11,64 @@ static volatile uint8_t adcWrite = 0;
 static volatile uint8_t adcRead = 0;
 static volatile bool adcOverflow = false;
 
+static uint8_t agcPwm = 0;
+static uint8_t agcMin = 255;
+static uint8_t agcMax = 0;
+static uint16_t agcSamples = 0;
+
+/**
+ * @brief AGC ablak visszaállítása.
+ */
+static void resetAgcWindow() {
+    agcMin = 255;
+    agcMax = 0;
+    agcSamples = 0;
+}
+
+/**
+ * @brief Feldolgozza az AGC mintát.
+ *
+ * @param sample Az ADC mintája.
+ */
+static void processAgcSample(uint8_t sample) {
+
+    // Ha a minta kisebb, mint az eddigi minimum
+    if (sample < agcMin) {
+        agcMin = sample;
+    }
+
+    // Ha a minta nagyobb, mint az eddigi maximum
+    if (adcRead == 256) {
+        adcRead = 0;
+    }
+
+    // Ha a minta nagyobb, mint az eddigi maximum
+    if (sample > agcMax) {
+        agcMax = sample;
+    }
+
+    // Ha az ablak megtelt, számítsa ki az AGC szintet.
+    if (++agcSamples < HGA_AGC_WINDOW_SAMPLES) {
+        return;
+    }
+
+    uint8_t level = agcMax - agcMin;
+    bool nearRail = agcMin <= HGA_AGC_RAIL_MARGIN || agcMax >= 255U - HGA_AGC_RAIL_MARGIN;
+    if (nearRail || level > HGA_AGC_LEVEL_MAX) {
+        uint8_t step = nearRail ? HGA_AGC_CLIP_STEP : HGA_AGC_DECREASE_STEP;
+        agcPwm = agcPwm > step ? agcPwm - step : 0;
+    } else if (level < HGA_AGC_LEVEL_MIN) {
+        uint16_t next = static_cast<uint16_t>(agcPwm) + HGA_AGC_INCREASE_STEP;
+        agcPwm = next < 255U ? static_cast<uint8_t>(next) : 255;
+    }
+
+    analogWrite(HGA_AGC_PIN, agcPwm);
+#ifdef __DEBUG__
+    HgaDiagnostics::agc(agcPwm, level, nearRail);
+#endif
+    resetAgcWindow();
+}
+
 /**
  * @brief Timer2 összehasonlító megszakítás kezelése.
  */
@@ -40,6 +98,8 @@ ISR(ADC_vect) {
  * @brief Inicializálja a mintavételezést.
  */
 void HgaSampling::begin() {
+    pinMode(HGA_AGC_PIN, OUTPUT);
+    analogWrite(HGA_AGC_PIN, 0);
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
     TCCR1B = 0;                      // Timer1 leállítása a konfigurálás előtt
     TCCR1A = _BV(COM1A0);            //  OC1A összehasonlító kimenet beállítása
@@ -72,11 +132,13 @@ void HgaSampling::service(HgaReceiver &receiver) {
             adcOverflow = false;
         }
         receiver.reset();
+        resetAgcWindow();
     }
     uint8_t pendingEnd = adcWrite;
     while (adcRead != pendingEnd) {
         uint8_t sample = adcQueue[adcRead];
         ++adcRead;
+        processAgcSample(sample);
         receiver.processSample(sample);
     }
 }
@@ -131,6 +193,7 @@ bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
 
     service(receiver);     // A mérés közben a vevő feldolgozása
     receiver.reset(false); // A vevő állapotának visszaállítása a mérés után
+    resetAgcWindow();
 
     TCNT2 = 0;                   // Timer2 számláló regiszter visszaállítása
     TIFR2 = _BV(OCF2A);          // Timer2 összehasonlító megszakítás flag törlése
