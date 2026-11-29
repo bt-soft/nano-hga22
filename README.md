@@ -230,18 +230,32 @@ Egy megépített vevőn, két különböző Nanóval végzett próbában:
 |---|---|---|
 | Eredeti | 1900/2240 Hz | A kezdő beállítással érvényes időtáviratok érkeztek, áthangolás nélkül. |
 | Másik | 2075/2415 Hz | A kezdő beállítással nem érkezett érvényes időtávirat; az automatikus keresés után igen. |
+| Másik, újabb napló | 2100/2440 Hz | Az automatikus keresés után két vételi időszakban is elfogadtak időtáviratot. |
 
-Mindkét esetben megjelent a `mód=igazolt` állapot, és több vételi
+Mindegyik naplóban megjelent a `mód=igazolt` állapot, és több vételi
 alkalommal nőtt az érvényes időtáviratok számlálója. Ugyanazt a táviratot
 több dekóder is elfogadhatja, ezért a párhuzamos számlálók növekedése nem
 feltétlenül jelent külön táviratokat. A naplókban néhány túlcsordulás is
 előfordult; a hosszú távú stabilitás további próbát igényel.
 
 Az eltérés lehetséges oka a Nanók órajelének eltérése, de ezt nem mérték
-meg. A két kiválasztott pár közötti 175 Hz különbség szoftveres
-célfrekvenciákra vonatkozik, nem a tényleges FSK-hangok vagy órajelek
-pontos különbségének mérése. Az eredeti Nano kezdő párját a program nem
-optimalizálta külön, mivel azon már sikeres volt a vétel.
+meg. A kezdő párhoz képest a másik két naplóban kiválasztott pár 175,
+illetve 200 Hz-cel magasabb. Ezek szoftveres célfrekvenciák különbségei,
+nem a tényleges FSK-hangok vagy órajelek pontos különbségének mérései.
+Az eredeti Nano kezdő párját a program nem optimalizálta külön, mivel azon
+már sikeres volt a vétel.
+
+Az órajelre vonatkozó szemléltető becsléshez a firmware névleges
+16 MHz-es órajelből 120-as osztással kb. 133 333 Hz-es keverőjelet állít
+elő. Ha az adó frekvenciája és a keverési ág azonos lenne, és a
+200 Hz-es eltérést teljes egészében a keverőjel órajelkülönbsége okozná,
+akkor ez egyszerű közelítéssel `200 × 120 = 24 000 Hz` különbségnek
+felelne meg a Nano órajelében: kb. **0,15%**, azaz **1500 ppm**.
+
+Ez csak nagyságrendi példa: a 200 Hz kiválasztott szűrőfrekvenciák
+különbsége, nem pontosan megmért hangeltérés; az egyszerű számítás a
+mintavételi órajel eltérését is elhanyagolja. A napló alapján a tényleges
+órajelkülönbség és annak iránya nem állapítható meg.
 
 ### 3. Mikor elég erős a jel?
 
@@ -450,19 +464,45 @@ Az adat szöveges, nem bináris; hibás sebességbeállítás esetén értelmetl
 karakterek jelenhetnek meg. A PlatformIO soros monitorának sebessége a
 projektben 115200 baudra van állítva.
 
-Példa egy mérési időszakra:
+### Konkrét vételi napló értelmezése
+
+Az alábbi részletek egy kb. 20 másodperces, megépített vevőn rögzített
+naplóból származnak. A három blokk nem egymás utáni: az első, a tizedik és
+az utolsó mérési időszakot mutatja.
 
 ```text
-Mérés: ms=1000 vivő=1 AC-csúcs=5766
-ADC: min=102 max=152 szélső=0
-FSK-csúcs: alsó=97480 felső=56937
-Ablak: alsó=592 felső=207 gyenge=0
-Bájt: normál=0 ford.=8 komp.=10 korai=10
-Túlcsordulás=0 időtávirat=2
-Idő össz.: normál=0 ford.=3
-Idő össz.: komp.=4 korai=4
+Mérés: ms=1000 vivő=1 AC-csúcs=889
+ADC: min=113 max=137 szélső=0
+FSK-csúcs: alsó=15214 felső=2034
+Ablak: alsó=760 felső=0 gyenge=0
+Bájt: normál=0 ford.=0 komp.=0 korai=0
+Túlcsordulás=2 időtávirat=0
+Idő össz.: normál=0 ford.=0
+Idő össz.: komp.=0 korai=0
+Hangolás: alsó=1900 felső=2240 Hz mód=alap
+
+Mérés: ms=1000 vivő=1 AC-csúcs=1036
+ADC: min=117 max=137 szélső=0
+FSK-csúcs: alsó=17025 felső=18579
+Ablak: alsó=353 felső=446 gyenge=0
+Bájt: normál=3 ford.=16 komp.=16 korai=16
+Túlcsordulás=0 időtávirat=3
+Idő össz.: normál=0 ford.=1
+Idő össz.: komp.=1 korai=1
+Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
+
+Mérés: ms=1000 vivő=1 AC-csúcs=1006
+ADC: min=116 max=137 szélső=0
+FSK-csúcs: alsó=15777 felső=18209
+Ablak: alsó=378 felső=422 gyenge=0
+Bájt: normál=3 ford.=16 komp.=16 korai=16
+Túlcsordulás=0 időtávirat=3
+Idő össz.: normál=0 ford.=2
+Idő össz.: komp.=2 korai=2
 Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
 ```
+
+#### A sorok jelentése
 
 - **Mérés:** az időszak tényleges hossza (jellemzően kb. 1 s), a végén
   érvényes vivőjelzés és az ablak teljes váltakozó energiájának maximuma
@@ -498,6 +538,166 @@ Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
   `igazolt`: a jelenlegi párral az elmúlt 30 másodpercben érvényes
   időtávirat érkezett. Ezek nem műszerrel mért frekvenciák. A sor
   kikapcsolt automata mellett nem jelenik meg.
+
+#### Mi történt ebben a mérésben?
+
+1. **Az első nyolc blokkban** a vivőjelzés aktív, az alsó frekvencia
+   dominál, de nincs elfogadott bájt vagy időtávirat. Például a második
+   blokkban `Ablak: alsó=801 felső=0 gyenge=0`. Ez önmagában nem hiba:
+   a jel ebben az időszakban lehetett egyetlen frekvencián, és a napló
+   nem bizonyítja, hogy ekkor időtáviratnak kellett érkeznie.
+2. **A kilencedik blokkban** `mód=keres` látható, miközben a célpár
+   továbbra is 1900/2240 Hz. A keresés feltételei teljesültek, de ez a
+   sor önmagában nem jelenti azt, hogy a célfrekvenciák már megváltoztak.
+3. **A tizedik blokkban** mindkét hanghoz tartoznak döntések
+   (`353` alsó és `446` felső ablak), és a dekóderek bájtokat fogadnak.
+   Három dekóder érvényes időtáviratot is elfogadott: ezért
+   `időtávirat=3`, és a fordított, kompenzált és korai összesítője
+   egyaránt `1` lesz. Ezek nem feltétlenül három külön adói táviratot
+   jelentenek: ugyanazt több dekóder is elfogadhatja.
+4. **A következő időszakokban** ismét az alsó hang dominál. Az összesítők
+   `1`-en maradnak: ez azt jelenti, hogy nem érkezett újabb elfogadott
+   időtávirat, nem azt, hogy a korábbit elvesztette a készülék.
+5. **Az utolsó blokkban** újra mindkét frekvencia szerepel, és a három
+   sikeres dekóder összesítője `2`-re nő. A normál dekóder mindkét
+   adataktív időszakban elfogadott három bájtot, de ebben a részletben
+   egyikből sem fogadott el érvényes időtáviratot. Két sikeres vételi
+   alkalom látszik, de ebből önmagában nem állapítható meg a hosszú távú
+   megbízhatóság vagy a ki nem írt táviratok tartalma.
+
+#### Mit jelentenek a konkrét számok?
+
+- `ms=1000` kb. egy másodperces gyűjtési időszak; a naplóban előforduló
+  1001–1002 ms normális eltérés az időzítésben. `vivő=1` a jelentéskori
+  jelzés állapota, nem garancia arra, hogy minden pillanatban jó jel volt,
+  vagy hogy a jel biztosan azonosítható.
+- A második blokk `ADC: min=117 max=136 szélső=0` sora a feldolgozott
+  8 bites mintákon 19 egységnyi időszaki tartományt mutat. Ha az ADC
+  referenciafeszültsége pontosan 5 V lenne, ez hozzávetőleg
+  `19 × 5 / 256 = 0,37 V` tartomány lenne az A0-n; a tényleges érték a
+  tápfeszültségtől függ. Ez nem az antennajel feszültsége.
+  `szélső=0` csak azt jelenti, hogy a feldolgozott minták között nem volt
+  pontosan 0 vagy 255. Nem bizonyítja, hogy a korábbi analóg fokozatok
+  nem torzítottak, és a kimaradt mintákról sem ad információt.
+- Az első blokk `AC-csúcs=889` értéke a 40 mintás ablak váltakozó
+  energiájának legnagyobb, 10 ms-onként vizsgált relatív értéke az
+  időszakban. Nem feszültség, nem ADC-csúcstól-csúcsig érték, és nem az
+  egy másodperc átlagos energiája.
+- Az első blokkban az `FSK-csúcs: alsó=15214 felső=2034` két külön-külön
+  rögzített maximum; a második blokk `801` alsó döntése is az alsó hang
+  túlsúlyát mutatja. A tizedik blokk két maximuma `17025` és `18579`,
+  de ezek nem feltétlenül egyszerre keletkeztek, ezért önmagukban nem
+  mutatják meg a frekvenciák időbeli arányát. Az ablakok számából sem
+  számítható ki közvetlenül a távirat bitjeinek vagy bájtjainak száma.
+- A feldolgozás névleg 10 mintánként, azaz 1,25 ms-onként ad döntést,
+  így egy másodpercben kb. 800 átfedő ablak várható. A naplóban a
+  799–801 közötti értékek ennek megfelelnek. Az első blokk `760`, a
+  tizenegyedik `769` ablaka kevesebb; ezekben rendre `2`, illetve `1`
+  túlcsordulási esemény is látható. A két szám azonban nem vált át
+  közvetlenül elveszett minták számára.
+- `Túlcsordulás=2` két észlelt esemény, nem két elveszett minta. Okozhatja
+  megtelt mintapuffer vagy az, hogy a következő időzített mintavételnél
+  az ADC még foglalt; a firmware eldobja a függő mintákat és újraindítja
+  a vételi állapotot. Az első blokk után még egy ilyen esemény látszik;
+  a többi közölt blokkban `0`. Az ok a naplóból nem állapítható meg
+  biztosan, és az esemény megszakíthat egy folyamatban lévő táviratot.
+- A `Bájt: normál=3 ford.=16 komp.=16 korai=16` a négy dekóder külön
+  bájtszáma az adott időszakban, nem négy összeadandó, különálló
+  adásmennyiség. A bájt elfogadása még nem azonos a teljes távirat
+  ellenőrzésével; az időtávirat befejeződhetett az adott időszakban
+  úgy is, hogy az eleje korábban érkezett.
+- A `mód=igazolt` azt jelenti, hogy az aktuális célpárral az elmúlt
+  30 másodpercben elfogadtak érvényes időtáviratot. Itt a pár végig
+  `1900/2240 Hz` maradt, tehát a napló nem mutat áthangolást. Ezek a
+  szűrők szoftveres célfrekvenciái, nem a tényleges hangok pontos
+  műszeres mérései.
+
+### Egy másik Nano naplója: automatikus áthangolás
+
+Egy másik Nano naplójában a fenti kezdő párral nem érkezett érvényes
+időtávirat, majd a firmware másik célpárt választott. A következő blokkok
+a napló különböző szakaszaiból származnak; csak az utolsó két blokk
+közvetlenül egymást követi:
+
+```text
+Mérés: ms=1000 vivő=0 AC-csúcs=898
+ADC: min=117 max=135 szélső=0
+FSK-csúcs: alsó=796 felső=1850
+Ablak: alsó=48 felső=753 gyenge=0
+Bájt: normál=0 ford.=2 komp.=0 korai=0
+Túlcsordulás=0 időtávirat=0
+Idő össz.: normál=0 ford.=0
+Idő össz.: komp.=0 korai=0
+Hangolás: alsó=1900 felső=2240 Hz mód=alap
+
+Mérés: ms=1000 vivő=1 AC-csúcs=863
+ADC: min=118 max=135 szélső=0
+FSK-csúcs: alsó=16998 felső=877
+Ablak: alsó=800 felső=0 gyenge=0
+Bájt: normál=0 ford.=0 komp.=0 korai=0
+Túlcsordulás=0 időtávirat=0
+Idő össz.: normál=0 ford.=0
+Idő össz.: komp.=0 korai=0
+Hangolás: alsó=2100 felső=2440 Hz mód=próba
+
+Mérés: ms=1000 vivő=1 AC-csúcs=947
+ADC: min=117 max=136 szélső=0
+FSK-csúcs: alsó=16150 felső=18391
+Ablak: alsó=353 felső=447 gyenge=0
+Bájt: normál=5 ford.=15 komp.=15 korai=15
+Túlcsordulás=0 időtávirat=0
+Idő össz.: normál=0 ford.=0
+Idő össz.: komp.=0 korai=0
+Hangolás: alsó=2100 felső=2440 Hz mód=próba
+
+Mérés: ms=1000 vivő=1 AC-csúcs=852
+ADC: min=115 max=136 szélső=0
+FSK-csúcs: alsó=16129 felső=14887
+Ablak: alsó=764 felső=4 gyenge=0
+Bájt: normál=0 ford.=1 komp.=1 korai=1
+Túlcsordulás=1 időtávirat=3
+Idő össz.: normál=0 ford.=1
+Idő össz.: komp.=1 korai=1
+Hangolás: alsó=2100 felső=2440 Hz mód=igazolt
+```
+
+1. **Kezdés:** a 1900/2240 Hz-es célpárnál a `vivő=0`, és az
+   időtávirat-számlálók nullán maradnak. A példában a felső szűrő adja
+   a több döntést (`753`), de ez az aktuális szoftveres szűrőkre
+   vonatkozó összehasonlítás, nem a tényleges hangfrekvencia mérése.
+   Néhány dekóder már itt is elfogad bájtokat; ez még nem igazol egy
+   teljes időtáviratot.
+2. **Keresés és jelölt:** a `mód=keres` után a napló 2100/2440 Hz-et,
+   `mód=próba` állapotot és `vivő=1` jelzést mutat. A firmware a
+   szűrőket állította át, nem a keverő vagy a Nano órajelét. A jelöltet
+   ekkor még nem igazolta érvényes időtávirat. A keresést nem pusztán
+   a `vivő=0` indítja: az érvényes időtávirat hiányának időzítése és
+   a korábbi próbák állapota is számít.
+3. **Távirat elfogadása:** a harmadik kiemelt blokkban a fordított,
+   kompenzált és korai dekóder 15-15 bájtot fogadott, de
+   `időtávirat=0`. A következő blokkban mindhárom további egy-egy
+   bájtot és érvényes időtáviratot jelzett; a célpár `igazolt` lett.
+   Ez jól mutatja, hogy egy távirat vételének kezdete és elfogadása
+   külön naplózási időszakba eshet. A számlálók nem mutatják a bájtok
+   tartalmát, és a három elfogadás nem feltétlenül három külön adást jelent.
+4. **További vétel:** később ugyanennél a 2100/2440 Hz-es párnál az
+   `időtávirat=3` ismét megjelenik, és a három összesítő `2`-re nő.
+   Ez két sikeres vételi időszakot mutat, de a hosszú távú stabilitást
+   nem bizonyítja. A teljes napló első, itt nem kiemelt blokkjában két,
+   az első igazolt időszakban egy túlcsordulási esemény szerepel; az
+   utóbbin belül a log nem mutatja meg a túlcsordulás és a távirat
+   elfogadásának pontos sorrendjét.
+
+**Miért lehet `vivő=0` és közben `gyenge=0`?** A `gyenge` azokat az
+1,25 ms-onkénti ablakokat számolja, amelyekben egyik FSK-energia sem éri
+el a dekóder 100-as küszöbét. A vivődetektor más feltételt használ:
+legalább 200-as csúcsot és a teljes váltakozó energiához viszonyított
+arányt vizsgál 10 ms-onként, valamint több egymást követő eredményt
+figyel. A két jelzés ezért nem ellentmondás. A napló egy másodperces
+`FSK-csúcs` és `AC-csúcs` maximumai nem feltétlenül ugyanabból az
+ablakból származnak, így belőlük utólag nem ellenőrizhető egy konkrét
+vivődöntés. Az új célpár utáni javulás összhangban van az áthangolás
+hasznával, de a napló nem mérte meg a tényleges frekvenciaeltérést.
 
 Összehasonlításhoz érdemes legalább 30 másodpercnyi adatot rögzíteni,
 majd a ferritantennát elfordítva újabb 30 másodpercet mérni. A soros
