@@ -26,6 +26,48 @@ static void printStatusRightAligned(const char *text) {
 }
 
 /**
+ * @brief Kirajzolja a vivőjelző ikont a kijelzőre.
+ * Ha nincs vivőjel, akkor nincs hullám az antenna körül.
+ *
+ * @param carrierPresent Igaz, ha vivő érzékelhető.
+ */
+static void drawCarrierIcon(bool carrierPresent) {
+    lcd.fillRect(0, 0, 28, 7, WHITE);
+
+    const uint8_t antennaX = 14;
+    lcd.drawFastVLine(antennaX, 3, 4, BLACK);
+    lcd.drawFastHLine(11, 6, 7, BLACK);
+    lcd.drawPixel(antennaX, 2, BLACK);
+
+    // Ha nincs vivőjel, akkor nem rajzoljuk ki a hullámokat az antenna körül.
+    if (!carrierPresent) {
+        return;
+    }
+
+    lcd.drawPixel(12, 2, BLACK);
+    lcd.drawPixel(11, 3, BLACK);
+    lcd.drawPixel(10, 4, BLACK);
+    lcd.drawPixel(11, 5, BLACK);
+
+    lcd.drawPixel(16, 2, BLACK);
+    lcd.drawPixel(17, 3, BLACK);
+    lcd.drawPixel(18, 4, BLACK);
+    lcd.drawPixel(17, 5, BLACK);
+
+    lcd.drawPixel(10, 1, BLACK);
+    lcd.drawPixel(9, 2, BLACK);
+    lcd.drawPixel(8, 3, BLACK);
+    lcd.drawPixel(8, 4, BLACK);
+    lcd.drawPixel(9, 5, BLACK);
+
+    lcd.drawPixel(18, 1, BLACK);
+    lcd.drawPixel(19, 2, BLACK);
+    lcd.drawPixel(20, 3, BLACK);
+    lcd.drawPixel(20, 4, BLACK);
+    lcd.drawPixel(19, 5, BLACK);
+}
+
+/**
  * @brief Kirajzolja a státuszsávot a kijelzőn.
  *
  * @param carrierPresent Igaz, ha vivő érzékelhető.
@@ -40,10 +82,7 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
     lcd.setFont(&Picopixel);
 
     if (updateCarrier) {
-        lcd.fillRect(0, 0, 28, 7, carrierPresent ? BLACK : WHITE);
-        lcd.setTextColor(carrierPresent ? WHITE : BLACK);
-        lcd.setCursor(1, 4);
-        lcd.print(F("Carrier"));
+        drawCarrierIcon(carrierPresent);
         // Mintavételezés feldolgozása a vivőjelzés rajzolása után
         HgaSampling::service(receiver);
     }
