@@ -38,103 +38,150 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 - [HgaDisplay.cpp](src/HgaDisplay.cpp): a kijelző kezelése;
   [HgaDiagnostics.cpp](src/HgaDiagnostics.cpp): a soros vételi napló.
 
-### Az áttervezett vevőhardver állapota
+### A kapcsolás jelútja
 
-A [kapcsolási rajz](KiCad/Nano-HGA22-Clock/Nano-HGA22-Clock.kicad_sch)
-építési és mérési prototípus, nem bemért vagy igazolt végleges kapcsolás.
-A nyomtatott áramköri terv még nincs hozzá igazítva; a firmware új
-hardverhez készített változata még nincs a prototípuson kipróbálva.
+A [KiCad-kapcsolási rajz](KiCad/Nano-HGA22-Clock/Nano-HGA22-Clock.kicad_sch)
+az itt leírt hardver forrása. Az alkatrészértékek a rajzról származnak;
+az alábbi számított frekvenciák és erősítések közelítő értékek, nem
+helyettesítik a megépített készülék mérését.
 
-- Az antenna C1 = 2,2 nF és C2 = 10–40 pF kondenzátorral hangolt; a
-  ferritantenna tényleges induktivitása és rezonanciája mérendő. Q2 BF256B
-  source-követő: drainje +5 V-on van, source-ellenállása R4 = 2,2 kΩ.
-  Elsősorban impedanciát illeszt, nem biztosít tízszeres feszültségerősítést.
-  A munkapont a tranzisztor példányszórása miatt ellenőrzendő.
+```text
+L1/C1/C4 antenna-kör
+  → Q2 RF-forráskövető
+  → U1B RF-erősítő
+  → Q1 kapcsolós keverő ← D9, 133,333 kHz
+  → két RC-aluláteresztő
+  → U1A IF-erősítő
+  → U1D AGC-vezérelt erősítő
+  → A0 ADC
+```
 
-- U1B rádiófrekvenciás MFB-sávszűrője 
-  https://analogcircuitdesign.com/multi-feedback-band-pass-filter-calculator/
-  https://quickboards.org/tools/multiple-feedback-band-pass-filter-calculator/
+- **Antenna és Q2:** az L1 ferrittekercs névleges értéke kb. 615 µH;
+  C1 = 2,2 nF és a C4 = 10–40 pF trimmer az antennával párhuzamos
+  hangolókört alkot. Ideális alkatrészekkel ez kb. 135,6–136,5 kHz-es
+  rezonanciát jelent; a tekercs valós induktivitása, a parazita
+  kapacitások és a beállítás módosítják. Q2 BF256B drainje +5 V-on,
+  source-a az R8 = 4,7 kΩ ellenálláson át a földön van; source-követőként
+  főként impedanciát illeszt. A jelet a C8 = 10 nF csatolja az U1B
+  bemenetére, amelyet az R10 = 100 kΩ a Vref-re előfeszít.
 
-  R11 = 4,7 kΩ, R12 = 3 kΩ,
-  R14 = 47 kΩ és C10 = C11 = 110 pF értékű. Példaként 500 Ω-os, tisztán
-  ellenállásos source-kimeneti impedanciával, a C6 = 10 nF csatolással
-  és az [MCP604](https://www.microchip.com/en-us/product/MCP604) tipikus
-  2,8 MHz-es erősítés-sávszélesség szorzóját használó egypólusú
-  opampközelítéssel az átviteli csúcs kb. 135,7 kHz és 4,3-szoros. Ez a
-  Q2 kimenetétől értendő, és nem tartalmazza a source-követő erősítését.
-  Ideális opamppal, egyébként azonos feltételekkel a csúcs kb. 153 kHz:
-  ez mutatja, mennyire függ a hangolás az opamp frekvenciafüggésétől.
-  A FET tényleges, frekvenciafüggő impedanciája és az alkatrésztűrések
-  miatt a csúcs mérendő. C10 és C11 lehetőleg stabil C0G/NP0 típusú.
-  R19 = 2,2 kΩ választja le a keverő kapacitív terhelését. Q1 BS170.
+- **U1B RF-erősítő:** MCP604 neminvertáló fokozat. R16 = 100 kΩ a
+  kimenet és a negatív bemenet közötti visszacsatolás, R12 = 4,7 kΩ
+  a negatív bemenetről Vref-re csatlakozik; az ideális, kisfrekvenciás
+  erősítés így kb. 22,3-szeres. Ez nem MFB-sávszűrő. Az MCP604 kb.
+  2,8 MHz-es erősítés-sávszélesség szorzója miatt a 22,3-szoros
+  beállításhoz tartozó becsült zárt hurkú sávszélesség csak kb. 125 kHz;
+  a kb. 135 kHz-es vivőn a tényleges erősítés már kisebb és mérendő.
+  A kimenetet a C2 = 10 nF és az R5 = 2,2 kΩ csatolja Q1 drainjére.
 
+- **Q1 keverő:** a BS170 source-a földön van, gate-jét a Nano D9
+  vezérli az R3 = 2,2 kΩ ellenálláson át; az R4 = 100 kΩ a gate
+  alapállapotát biztosítja. A Timer1 D9-en névleg 133 333,33 Hz-es
+  négyszögjelet ad. Q1 kapcsolóként keveri ezt az U1B felől érkező
+  rádiójellel. A drain R6 = 100 kΩ-os földellenállásra és az R7
+  aluláteresztő tagra csatlakozik. A keverés különbségi összetevőjét
+  az ezt követő aluláteresztők engedik tovább; nincs külön rejtett
+  frekvenciaeltoló fokozat.
 
-- U1C másodrendű Sallen–Key aluláteresztője R6 = R10 = 24 kΩ,
-  C7 = 6,2 nF, C9 = 1 nF, R13 = 10 kΩ, R16 = 91 kΩ értékű.
-  Az ideális, különálló fokozat kisfrekvenciás erősítése 10,1-szeres,
-  sajátfrekvenciája kb. 2,66 kHz, Q-ja 0,75. A C4 = 100 nF csatolás és
-  az R5 = 100 kΩ előfeszítés a teljes átvitelt is befolyásolja. Ideális,
-  kis impedanciájú jelforrással számolva az erősítés kb. 9,0-szeres
-  2097 Hz-en és 8,1-szeres 2437 Hz-en; a kapcsolós keverő tényleges
-  impedanciája további eltérést okoz. A nagy erősítésű Sallen–Key szűrő
-  érzékeny az alkatrészek tűrésére; célszerű 1%-os ellenállásokat és
-  kis tűrésű, stabil kondenzátorokat használni, az átvitelt ellenőrizni.
-- U1D erősítését a Vref-re kötött source-ú Q3 BF256B szabályozza. Az
-  ideális ellenálláshatárokkal az erősítés kb. 4,7–47-szeres. A gate
-  szűrt PWM-je 0 V és körülbelül Vref között változhat; a FET szórása,
-  nemlinearitása és lezárhatósága miatt ez a tartomány nem garantált.
-  C12 nem polarizált 1 µF-os kondenzátor. R15 = 866 Ω és R20 = 37 kΩ
-  nem E24-es érték: ezek az AGC-hez tartoznak, nem az átméretezett
-  szűrőkhöz.
-- U1D kimenete közvetlenül a Nano A0 bemenetére kerül, a jel középértéke
-  Vref, névleg a tápfeszültség fele. A 8 kHz-es mintavétel 4 kHz-es
-  Nyquist-határán a számított aluláteresztő-csillapítás önmagában csak
-  kb. 8 dB a kisfrekvenciás erősítéshez képest: ez nem garantál elegendő
-  aliasgátlást. A teljes láncot és az ADC elé esetleg szükséges további
-  szűrést mérés alapján kell megítélni.
+- **Keverő utáni szűrés és U1A:** két passzív RC-aluláteresztő következik:
+  R7 = R9 = 10 kΩ, C6 = C7 = 4,7 nF. Egy-egy pólusuk ideálisan kb.
+  3,39 kHz. Mivel a tagok puffer nélkül követik egymást, egymást
+  terhelik; a tényleges kaszkádátvitel és az aliasgátlás mérendő.
+  C9 = 100 nF csatolja a jelet az U1A bemenetére,
+  az R11 = 10 kΩ Vref-re előfeszíti. U1A-nál R17 = 100 kΩ a
+  visszacsatolás, R13 = 4,7 kΩ Vref-re csatlakozik; a névleges
+  kisfrekvenciás erősítés kb. 22,3-szeres. A két RC-pólus ideális
+  együttes csillapítása 4 kHz-en csak kb. 8 dB, ezért az aliasgátlást
+  mérés nélkül nem szabad elegendőnek tekinteni.
 
-Üzembe helyezéskor előbb jel nélkül mérendő a táp és Vref, valamint Q2
-gate-, source- és drain-feszültsége; majd a D9 keverőjelet, U1B és U1C
-kimenetét, Q3 gate-feszültségét és az A0 jelét érdemes ellenőrizni.
-Vizsgálni kell a levágást, a tényleges frekvenciákat és az AGC működését
-különböző jelszinteken. A DSO138 rádiófrekvenciás amplitúdó- és
-szűrőmérése korlátozott pontosságú lehet. A kijelző resetje D4-en, az
-AGC PWM-je D5-ön van. A firmware ezt a lábkiosztást használja.
+- **U1D AGC-erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
+  neminvertáló bemenetére; R20 = 47 kΩ Vref-re előfeszít. Az U1D
+  visszacsatolásában R22 = 47 kΩ és R21 = 4,7 kΩ mellett a Q3 BF256B
+  is részt vesz: source-a Vref-en van, drainje C13 = 1 µF-on és
+  R19 = 820 Ω-on keresztül kapcsolódik a negatív bemenethez. A Q3
+  gate-jét a D5 PWM vezérli. A D5 jelét R14 = R15 = 100 kΩ, C10 = 1 µF,
+  majd R18 = 100 kΩ és C11 = 1 µF szűri; a feszültségosztó a PWM
+  átlagát nagyjából megfelezi. A nagyobb PWM a gate-et Vref felé
+  közelíti, és a rajz szerinti fokozatban nagyobb erősítést céloz.
+  A BF256B példányszórása miatt a tényleges PWM–erősítés karakterisztika
+  csak méréssel igazolható.
 
-### A kísérleti AGC működése
+- **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
+  osztóval előállított, névleg tápfeszültség-felező referenciát;
+  C3 = 10 µF és C5 = 10 nF szűri. A felhasználó a megépített lapon
+  Vref-ként kb. 2,4 V-ot mért. U1D kimenete az A0 bemenetre kerül,
+  és a jel alapvonala Vref körül van. A firmware D5-öt használja AGC-re,
+  D9-et keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző vezérlése:
+  D4 = reset, D6 = CS, D7 = D/C, D11 = DIN, D13 = SCLK; a JP2–JP6
+  forraszjumper köti össze ezeket a vonalakat. A JP1 a kijelző tápját
+  választja, a háttérvilágítás J1-7 lába az R23 = 390 Ω ellenálláson át
+  kap tápot. A JP1 állását a konkrét kijelzőmodul megengedett
+  tápfeszültségéhez kell igazítani.
 
-A D5 PWM-je az R7/R8 osztón és a C5/R9/C8 szűrésen át vezérli Q3
-gate-jét. Az Arduino Timer0 eredeti PWM-beállítása és a `millis()`
-időalap megmarad; a Timer1 keverőjele és a Timer2 mintavételezése
-változatlan. A nagyobb PWM-kitöltés a rajz szerinti kapcsolásban nagyobb
-U1D-erősítést céloz. Induláskor a kitöltés nulla, vagyis az AGC a
-kisebb erősítés felől indul.
+### Kijelző és szinkronállapot
 
-A program 2000 egymást követő ADC-mintából, azaz 250 ms-onként meghatározza
-a legnagyobb és a legkisebb 8 bites érték különbségét. Ez a csúcstól
-csúcsig terjedő szint az egyenfeszültségű eltolástól független. Ha a
-szint 36 alatt van, a PWM 4 lépéssel nő; 56 felett 16 lépéssel csökken.
-Ha a minta 0–8 vagy 247–255 közé kerül, a PWM 64 lépéssel csökken.
-A PWM értéke 0 és 255 között marad. A jelenlegi, kísérleti 36–56-os
-céltartományt és a lépésközöket a [defines.h](include/defines.h) fájl
-adja meg; ezek kísérleti kiindulóértékek, nem helyettesítik a hardveres
-mérést.
+A kijelző felső sorában a `Carrier`, a `Sync` és a mért Vcc jelenik meg;
+alatta az idő és a dátum látható. A `Carrier` a frekvenciaenergia-
+detektor állapota. A `Sync` akkor aktív, ha van elfogadott idő, a
+jelfolyam állapota egészséges, az utolsó érvényes időtávirat 30
+másodpercnél frissebb, és az utolsó megfelelő energiájú vétel 1
+másodpercnél frissebb. Emiatt a `Carrier=1` önmagában nem jelent
+szinkronizált órát. A már elfogadott idő vételkieséskor is továbbjár,
+így a kijelzett idő önmagában nem bizonyít friss szinkront.
 
-A szabályozás a teljes ADC-jelet nézi, ezért a zaj vagy egy zavaró jel
-is csökkentheti az erősítést. Az ADC-n látható szint nem bizonyítja,
-hogy egy korábbi fokozat nem vezérlődött túl. Túlcsorduláskor és
-tápfeszültség-mérés után a részben összegyűjtött AGC-ablak törlődik,
-az aktuális PWM viszont megmarad.
+A Nano a Vcc-t induláskor, majd percenként méri az ATmega belső
+referenciájával. A mérés rövid időre leállítja a mintavételezést és
+eldobja a részleges vételi/dekóderablakot; a már beállított időt és az
+AGC PWM-értékét nem törli.
 
-Bekapcsolt soros diagnosztikánál az `AGC: PWM=... szint=... szélen=...`
-sor az utolsó befejezett ablak után beállított PWM-et, az ablakban mért
-csúcstól csúcsig terjedő szintet és a szélsőérték közelségét jelzi.
-Ha a jelentési időszakban nem készült teljes ablak, `AGC: nincs mérés`
-jelenik meg.
-Ha a `szélen` tartósan 1 és a PWM már 0, az AGC nem tudja tovább
-csökkenteni az erősítést; ellenőrizni kell a jelalakot és az
-előfeszítéseket. Az üzembe helyezéskor a Q3 gate-feszültségét és az A0
-jelalakját különböző jelszinteken is mérni kell.
+Üzembe helyezéskor ellenőrizd a tápot és Vref-et, Q2 munkapontját, a D9
+frekvenciáját, az U1B/Q1 keverőjelét, az U1A és U1D kimenetét, valamint
+Q3 gate-feszültségét több PWM-értéknél. Az A0-n ellenőrizd a Vref körüli
+középértéket és a levágást is. Az ADC levágásmentessége nem bizonyítja,
+hogy az U1B vagy egy korábbi fokozat sem vezérlődött túl.
+
+### A kísérleti AGC működése és a log értelmezése
+
+A firmware D5-ön, `analogWrite()`-tal állítja a PWM-et; a Timer0 beállítása
+és a `millis()` időalapja megmarad. A Timer1 állítja elő a D9 keverőjelet,
+a Timer2 pedig az ADC-mintavételezés időzítését. Az AGC induláskor
+PWM = 0-ról kezd, és nem a Carrier- vagy dekódereredményből, hanem az A0
+8 bites mintáinak amplitúdójából szabályoz.
+
+Minden 2000 mintás, névleg 250 ms-os ablak végén a program kiszámítja
+`agcMax - agcMin` értékét. A jelenlegi [defines.h](include/defines.h)
+beállításai:
+
+- szint **40 alatt**: PWM +4;
+- szint **56 felett**: PWM −16;
+- ADC-sín közelében (`min <= 8` vagy `max >= 247`): PWM −64;
+- a 40–56 közötti tartományban: PWM változatlan.
+
+A PWM 0 és 255 közé korlátozott. A határokon belüli szintnél a vezérlő
+nem tér vissza nullára: megtartja azt az erősítést, amely mellett a mért
+szint a célzónába került. A bemásolt próbában a gyenge antennapozíciónál
+a szint 18–29 volt, ezért a PWM 255-ig emelkedett. Visszaforgatás után
+a szint 66-ra nőtt, így a PWM 255-ről 239-re csökkent; az ezt követő
+55-ös szint már a 40–56-os célzónában volt, ezért a PWM 239 maradt.
+Ez a log tehát visszaszabályozást mutat, de nem nullára való
+„visszaállást”.
+
+Az AGC-szint egy külön 250 ms-os ablak csúcstól csúcsig értéke. Az
+`ADC: min/max` ezzel szemben a teljes, kb. egy másodperces diagnosztikai
+időszak minimuma és maximuma; ezért a kettő különbsége nem feltétlenül
+egyezik az `AGC: szint` értékével. A szabályozás a zajra és a zavaró
+jelekre is reagálhat. A PWM érték csak a firmware vezérlőparancsa:
+a tényleges erősítésváltozást a Q3 gate-jén és az A0 jelén kell
+ellenőrizni. Túlcsorduláskor és Vcc-mérés után az AGC mérési ablaka
+törlődik, de a PWM-beállítás megmarad.
+
+Az `AGC: PWM=... szint=... szélen=...` sorban a PWM az utoljára kiadott
+vezérlőérték, a `szint` a legutóbbi teljes AGC-ablak csúcstól csúcsig
+értéke, a `szélen` pedig azt jelzi, hogy az ablak ADC-szél közelébe ért-e.
+Ha a jelentési időszakban nem készült teljes AGC-ablak, `AGC: nincs mérés`
+jelenik meg. A `szélen=0` azt jelenti, hogy az ADC nem érte el a
+programban megadott 0–8 vagy 247–255 tartományt; nem zárja ki a korábbi
+analóg fokozatok túlvezérlését.
 
 ### 1. Frekvenciaváltásokból minták
 
@@ -143,12 +190,20 @@ frekvencia közötti váltás hordozza. Ezt úgy lehet elképzelni, mintha két
 különböző magasságú hang váltakozna. A vevő feladata megállapítani, hogy
 egy adott időszakban melyik „hang” volt erősebb.
 
-A rádiófrekvenciás jelet az analóg áramkör erősíti, majd egy helyi
-oszcillátor jelével keveri. A Nano D9 lába névleg 133 333,33 Hz-es
-keverőjelet állít elő. A forráskódban feltételezett 135 430 és 135 770 Hz-es
-bemenetekből így névleg körülbelül 2097 és 2437 Hz-es különbségi összetevő
-keletkezik. Ezeket az analóg fokozat tovább feldolgozza, és az A0 bemenetre
-vezeti.
+A rádiófrekvenciás jelet az U1B erősíti, majd a Q1 kapcsolós keverő a Nano
+D9 lábáról érkező helyi négyszögjellel keveri. 16 MHz-es Nano-órajelet és
+`OCR1A = 59` értéket feltételezve a keverőjel névleges frekvenciája
+133 333,33 Hz. A keverés különbségi frekvenciája ezután a két RC-szűrőn,
+az U1A és U1D fokozaton át az A0 bemenetre jut. Nincs külön digitális vagy
+analóg fokozat, amely egy előre megadott IF-re hangolná a jelet.
+
+A korábban példaként feltételezett 135 430 és 135 770 Hz-es vivők esetén
+a különbségi frekvencia 2097 és 2437 Hz lenne. Ez a példa nem a programban
+mért vagy beállított rádiófrekvencia, és nem egyezik a Goertzel-szűrők
+1900/2240 Hz-es célfrekvenciáival. A rajzon szereplő L1/C1/C4 névleges
+értékeiből számított antennarezonancia sem bizonyítja az adó tényleges
+frekvenciáját. A pontos vivőt és a keverő utáni két hangot az elkészült
+vevőn kell megmérni.
 
 A Nano másodpercenként 8000-szer vesz mintát az A0 bemeneten, és a konverzió
 eredményének felső 8 bitjét dolgozza fel. Egy minta tehát 0 és 255 közötti
@@ -164,10 +219,11 @@ relatív energiaérték; nem voltban vagy decibelben megadott, kalibrált
 jelszint.
 
 A jelenlegi szűrők kísérleti, korábbi vételi próbák alapján választott
-**1900 Hz** és **2240 Hz** környéki összetevőket vizsgálnak. A korábban
-feltételezett 135430 Hz-es és 135770 Hz-es rádiófrekvenciák, valamint a
-133333 Hz-es keverőjel különbsége 2097 Hz és 2437 Hz lenne; a tényleges
-keverési frekvenciákat mérés még nem igazolta.
+**1900 Hz** és **2240 Hz** környéki összetevőket vizsgálnak. Ezek
+szoftveres célfrekvenciák, nem a rajz alkatrészértékeiből következő,
+igazolt IF-ek. A tényleges keverési frekvenciákat még mérni kell; ha
+az A0-n mért két hang eltér, a Goertzel-együtthatókat is csak mérés után
+érdemes módosítani.
 
 Mindkét szűrő egyszerre az utolsó **40 mintát**, vagyis 5 ms-nyi jelet
 vizsgál. Az ablak 10 mintánként, azaz **1,25 ms-onként** lép tovább, ezért
@@ -195,11 +251,12 @@ segíthet átjutni, de nem állítja helyre a ténylegesen elveszett biteket.
 Ha a harmadik ablak is gyenge, a program alaphelyzetbe állítja mind a négy
 dekódert és táviratellenőrzőt; új jel esetén újrakezdi a vételt.
 
-A **Carrier** kijelzés ettől külön működik: saját, jelenleg 200-as
-energiaküszöböt, a teljes váltakozó energiához való viszonyítást és
-hiszterézist használ. A Carrier jelzés ezért nem jelenti automatikusan
-azt, hogy az adó azonosítható vagy az idő dekódolható; közeli frekvenciájú
-zavar is kiválthatja.
+A **Carrier** kijelzés ettől külön működik: legalább 200-as Goertzel-csúcsot
+és a teljes ablak váltakozó energiájához viszonyított feltételt vizsgál.
+Három egymást követő találat kapcsolja be, száz egymást követő hiány
+kapcsolja ki; a bemeneteket névleg 10 ms-onként ellenőrzi. Ez a jelzés
+nem bizonyítja, hogy az adó azonosítható vagy az idő dekódolható; közeli
+frekvenciájú zavar is kiválthatja.
 
 ### 4. Miért van négy dekóder?
 
@@ -390,23 +447,26 @@ projektben 115200 baudra van állítva.
 Példa egy mérési időszakra:
 
 ```text
-Mérés: ms=1000 vivő=1 AC-csúcs=100
-ADC: min=86 max=94 szélső=0
-FSK-csúcs: alsó=1056 felső=145
-Ablak: alsó=800 felső=0 gyenge=0
-Bájt: normál=0 ford.=0 komp.=0 korai=0
-Túlcsordulás=0 időtávirat=0
-Idő össz.: normál=0 ford.=2
-Idő össz.: komp.=3 korai=3
+Mérés: ms=1000 vivő=1 AC-csúcs=5766
+ADC: min=102 max=152 szélső=0
+FSK-csúcs: alsó=97480 felső=56937
+Ablak: alsó=592 felső=207 gyenge=0
+Bájt: normál=0 ford.=8 komp.=10 korai=10
+Túlcsordulás=0 időtávirat=2
+Idő össz.: normál=0 ford.=3
+Idő össz.: komp.=4 korai=4
+AGC: PWM=239 szint=55 szélen=0
 ```
 
-- **Mérés:** az időszak tényleges hossza, a végén érvényes vivőjelzés és
-  az ablak teljes váltakozó energiájának maximuma (AC-csúcs), 10 ms-onként
-  vizsgálva. A vivőjelzés közeli frekvenciájú zavartól is aktív lehet.
+- **Mérés:** az időszak tényleges hossza (jellemzően kb. 1 s), a végén
+  érvényes vivőjelzés és az ablak teljes váltakozó energiájának maximuma
+  (AC-csúcs), 10 ms-onként vizsgálva. A vivőjelzés közeli frekvenciájú
+  zavartól is aktív lehet.
 - **ADC:** az A0 bemenet 8 bites mintáinak legkisebb és legnagyobb értéke,
   valamint a 0 vagy 255 értékű minták száma. Ezek a középfrekvenciás
-  erősítő kimenetére vonatkoznak, nem közvetlenül az antennafeszültségre.
-  A szélső értékek elérése túlvezérlésre utalhat.
+  erősítő kimenetére vonatkoznak, nem közvetlenül az antennafeszültségre;
+  az értékek az egész diagnosztikai időszakra gyűlnek. A szélső értékek
+  elérése ADC-levágásra utalhat.
 - **FSK-csúcs:** a 1900 és 2240 Hz-re hangolt Goertzel-szűrők legnagyobb,
   relatív energiája. A két maximum nem feltétlenül ugyanabban az ablakban
   keletkezik; sem ezek, sem az AC-csúcs nem kalibrált jelszint.
@@ -417,13 +477,19 @@ Idő össz.: komp.=3 korai=3
   bájtok száma; a „ford.” a fordított, a „komp.” a kompenzált dekódert jelöli.
   Ezek a bájtok még nem feltétlenül alkotnak érvényes táviratot.
 - **Túlcsordulás:** a főciklus által észlelt mintavesztési események száma;
-  nem az elveszett minták darabszáma. Az **időtávirat** az elfogadott
+  nem az elveszett minták darabszáma. Túlcsorduláskor a program eldobja a
+  függő mintákat és visszaállítja a dekóderállapotokat, ezért az éppen
+  folyamatban lévő távirat megszakadhat. Az **időtávirat** az elfogadott
   érvényes időtáviratok száma; ugyanazt több dekóder is elfogadhatja.
 - **Idő össz.:** az egyes dekóderek által a készülék indulása óta
   elfogadott érvényes időtáviratok száma. A számlálók újraindításkor
   nullázódnak. Ha egy számláló nem nő, az adott idő alatt nem volt sikeres
   időtávirata; ez önmagában nem jelenti azt, hogy az adó éppen sugárzott
   időtáviratot. Ugyanazt a táviratot több dekóder is elfogadhatja.
+- **AGC:** az utolsó befejezett, 250 ms-os ablak utáni PWM-parancs,
+  az adott ablak ADC-csúcstól-csúcsig szintje és a sínközelség-jelző.
+  Ez a `szint` nem az egy másodperces ADC-minimum és -maximum különbsége,
+  és nem Goertzel-energia.
 
 Összehasonlításhoz érdemes legalább 30 másodpercnyi adatot rögzíteni,
 majd a ferritantennát elfordítva újabb 30 másodpercet mérni. A soros
