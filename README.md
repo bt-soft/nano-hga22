@@ -100,17 +100,18 @@ L1/C1/C4 antenna-kör
   visszacsatolásában R22 = 47 kΩ és R21 = 4,7 kΩ mellett a Q3 BF256B
   is részt vesz: source-a Vref-en van, drainje C13 = 1 µF-on és
   R19 = 820 Ω-on keresztül kapcsolódik a negatív bemenethez. A Q3
-  gate-je az R18 = 100 kΩ ellenálláson keresztül kapcsolódik az R14/R15
-  osztóhoz. A firmware a D5 kimenetet állandóan alacsony szinten tartja;
-  a tényleges erősítés a Q3 jellemzőitől is függ.
+  gate-je az R18 = 100 kΩ ellenálláson keresztül kapcsolódik az
+  R14 = R15 = 100 kΩ osztóhoz. Az AGC PWM nincs használatban: a firmware
+  jelenleg nem konfigurálja a D5-öt kimenetként. A tényleges erősítés a Q3
+  jellemzőitől is függ.
 
 - **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
   osztóval előállított, névleg tápfeszültség-felező referenciát;
   C3 = 10 µF és C5 = 10 nF szűri. A felhasználó a megépített lapon
   Vref-ként kb. 2,4 V-ot mért. U1D kimenete az A0 bemenetre kerül,
   és a jel alapvonala Vref körül van. A firmware D9-et használja
-  keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző vezérlése:
-  D4 = reset, D6 = CS, D7 = D/C, D11 = DIN, D13 = SCLK; a JP2–JP6
+  keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző bekötése:
+  D4 = reset, D6 = D/C, D7 = CS, D11 = DIN és D13 = SCLK; a JP2–JP6
   forraszjumper köti össze ezeket a vonalakat. A JP1 a kijelző tápját
   választja, a háttérvilágítás J1-7 lába az R23 = 390 Ω ellenálláson át
   kap tápot. A JP1 állását a konkrét kijelzőmodul megengedett
@@ -118,14 +119,21 @@ L1/C1/C4 antenna-kör
 
 ### Kijelző és szinkronállapot
 
-A kijelző felső sorában a `Carrier`, a `Sync` és a mért Vcc jelenik meg;
-alatta az idő és a dátum, legalul pedig az SNR-becslés látható. A `Carrier`
-a frekvenciaenergia-detektor állapota. A `Sync` akkor aktív, ha van
-elfogadott idő, a jelfolyam állapota egészséges, az utolsó érvényes
+A felső sorban balra az antennaikon jelzi a `Carrier` állapotát (aktív
+vételnél hullámvonalakkal), középen a kör alakú ikon a `Sync` állapotát,
+jobbra pedig a mért Vcc látható; sikertelen feszültségméréskor `ERR`
+jelenik meg. Alatta az idő (`HH:MM` és a jobb oldalon másodperc), majd a
+dátum (`YYYY.MM.DD`) látható. Érvényes idő nélkül az idő helyén
+`--:--`, a dátum helyén kötőjelek jelennek meg. Legalul az `SNR` felirat,
+a becsléshez tartozó csík és a jobb szélhez igazított dB-érték van; ha
+nincs aktív Carrier vagy még nincs becslés, az érték `--dB`.
+
+A `Carrier` a frekvenciaenergia-detektor állapota. A `Sync` akkor aktív,
+ha van elfogadott idő, a jelfolyam állapota egészséges, az utolsó érvényes
 időtávirat 30 másodpercnél frissebb, és az utolsó megfelelő energiájú
-vétel 1 másodpercnél frissebb. Emiatt a `Carrier=1` önmagában nem jelent
-szinkronizált órát. A már elfogadott idő vételkieséskor is továbbjár,
-így a kijelzett idő önmagában nem bizonyít friss szinkront.
+vétel 1 másodpercnél frissebb. Emiatt az aktív antennaikon önmagában nem
+jelenti azt, hogy az óra szinkronizált. A már elfogadott idő vételkieséskor
+is továbbjár, így a kijelzett idő önmagában nem bizonyít friss szinkront.
 
 Az alsó `SNR`-érték becslés: a nagyobbik Goertzel-energiát a 40 mintás
 ablak váltakozó energiájára skálázza, majd a fennmaradó energiához
@@ -448,8 +456,8 @@ nem biztosítja.
 
 ### Hogyan döntsük el, melyik dekóder maradjon?
 
-A soros napló `Idő össz.` számlálói azt mutatják, hogy indulás óta melyik
-dekóder hány **érvényes időtáviratot** fogadott. Például a `komp.=26`
+A soros napló `Dekóder:` sora azt mutatja, hogy indulás óta az egyes
+dekóderek hány **érvényes időtáviratot** fogadtak. Például a `komp.=26`
 és `korai=35` azt jelenti, hogy a korai változat az adott mérésben többször
 jutott sikerre. Nem következik belőle, hogy a korai minden egyes alkalommal
 sikeres volt, amikor a kompenzált is: a számlálók nem azonosítják az egyes
@@ -479,6 +487,9 @@ Nanókon újraindíthatja a készüléket.
 Az adat szöveges, nem bináris; hibás sebességbeállítás esetén értelmetlen
 karakterek jelenhetnek meg. A PlatformIO soros monitorának sebessége a
 projektben 115200 baudra van állítva.
+Minden mérési blokk `----` elválasztósorral kezdődik. A négy dekóder
+összesítése egy `Dekóder:` sorban jelenik meg; automatikus hangolás esetén
+utána külön `Goetzel hangolás:` sor következik.
 
 ### Konkrét vételi napló értelmezése
 
@@ -487,35 +498,35 @@ naplóból származnak. A három blokk nem egymás utáni: az első, a tizedik �
 az utolsó mérési időszakot mutatja.
 
 ```text
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=889
 ADC: min=113 max=137 szélső=0
 FSK-csúcs: alsó=15214 felső=2034
 Ablak: alsó=760 felső=0 gyenge=0
 Bájt: normál=0 ford.=0 komp.=0 korai=0
 Túlcsordulás=2 időtávirat=0
-Idő össz.: normál=0 ford.=0
-Idő össz.: komp.=0 korai=0
-Hangolás: alsó=1900 felső=2240 Hz mód=alap
+Dekóder: normál=0, ford.=0, komp.=0, korai=0
+Goetzel hangolás: alsó=1900 felső=2240 Hz mód=alap
 
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=1036
 ADC: min=117 max=137 szélső=0
 FSK-csúcs: alsó=17025 felső=18579
 Ablak: alsó=353 felső=446 gyenge=0
 Bájt: normál=3 ford.=16 komp.=16 korai=16
 Túlcsordulás=0 időtávirat=3
-Idő össz.: normál=0 ford.=1
-Idő össz.: komp.=1 korai=1
-Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
+Dekóder: normál=0, ford.=1, komp.=1, korai=1
+Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
 
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=1006
 ADC: min=116 max=137 szélső=0
 FSK-csúcs: alsó=15777 felső=18209
 Ablak: alsó=378 felső=422 gyenge=0
 Bájt: normál=3 ford.=16 komp.=16 korai=16
 Túlcsordulás=0 időtávirat=3
-Idő össz.: normál=0 ford.=2
-Idő össz.: komp.=2 korai=2
-Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
+Dekóder: normál=0, ford.=2, komp.=2, korai=2
+Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
 ```
 
 #### A sorok jelentése
@@ -543,12 +554,13 @@ Hangolás: alsó=1900 felső=2240 Hz mód=igazolt
   függő mintákat és visszaállítja a dekóderállapotokat, ezért az éppen
   folyamatban lévő távirat megszakadhat. Az **időtávirat** az elfogadott
   érvényes időtáviratok száma; ugyanazt több dekóder is elfogadhatja.
-- **Idő össz.:** az egyes dekóderek által a készülék indulása óta
-  elfogadott érvényes időtáviratok száma. A számlálók újraindításkor
+- **Dekóder:** a sorban normál, fordított, kompenzált és korai sorrendben
+  jelenik meg az egyes dekóderek által a készülék indulása óta elfogadott
+  érvényes időtáviratok száma. A számlálók újraindításkor
   nullázódnak. Ha egy számláló nem nő, az adott idő alatt nem volt sikeres
   időtávirata; ez önmagában nem jelenti azt, hogy az adó éppen sugárzott
   időtáviratot. Ugyanazt a táviratot több dekóder is elfogadhatja.
-- **Hangolás:** az aktuális alsó és felső szoftveres célfrekvencia.
+- **Goetzel hangolás:** az aktuális alsó és felső szoftveres célfrekvencia.
   `alap`: induló pár, még nem történt próbálkozás; `keres`: pásztázás;
   `próba`: keresett jelölt, amelyre nincs friss érvényes időtávirat;
   `igazolt`: a jelenlegi párral az elmúlt 30 másodpercben érvényes
@@ -636,45 +648,45 @@ a napló különböző szakaszaiból származnak; csak az utolsó két blokk
 közvetlenül egymást követi:
 
 ```text
+----
 Mérés: ms=1000 vivő=0 AC-csúcs=898
 ADC: min=117 max=135 szélső=0
 FSK-csúcs: alsó=796 felső=1850
 Ablak: alsó=48 felső=753 gyenge=0
 Bájt: normál=0 ford.=2 komp.=0 korai=0
 Túlcsordulás=0 időtávirat=0
-Idő össz.: normál=0 ford.=0
-Idő össz.: komp.=0 korai=0
-Hangolás: alsó=1900 felső=2240 Hz mód=alap
+Dekóder: normál=0, ford.=0, komp.=0, korai=0
+Goetzel hangolás: alsó=1900 felső=2240 Hz mód=alap
 
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=863
 ADC: min=118 max=135 szélső=0
 FSK-csúcs: alsó=16998 felső=877
 Ablak: alsó=800 felső=0 gyenge=0
 Bájt: normál=0 ford.=0 komp.=0 korai=0
 Túlcsordulás=0 időtávirat=0
-Idő össz.: normál=0 ford.=0
-Idő össz.: komp.=0 korai=0
-Hangolás: alsó=2100 felső=2440 Hz mód=próba
+Dekóder: normál=0, ford.=0, komp.=0, korai=0
+Goetzel hangolás: alsó=2100 felső=2440 Hz mód=próba
 
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=947
 ADC: min=117 max=136 szélső=0
 FSK-csúcs: alsó=16150 felső=18391
 Ablak: alsó=353 felső=447 gyenge=0
 Bájt: normál=5 ford.=15 komp.=15 korai=15
 Túlcsordulás=0 időtávirat=0
-Idő össz.: normál=0 ford.=0
-Idő össz.: komp.=0 korai=0
-Hangolás: alsó=2100 felső=2440 Hz mód=próba
+Dekóder: normál=0, ford.=0, komp.=0, korai=0
+Goetzel hangolás: alsó=2100 felső=2440 Hz mód=próba
 
+----
 Mérés: ms=1000 vivő=1 AC-csúcs=852
 ADC: min=115 max=136 szélső=0
 FSK-csúcs: alsó=16129 felső=14887
 Ablak: alsó=764 felső=4 gyenge=0
 Bájt: normál=0 ford.=1 komp.=1 korai=1
 Túlcsordulás=1 időtávirat=3
-Idő össz.: normál=0 ford.=1
-Idő össz.: komp.=1 korai=1
-Hangolás: alsó=2100 felső=2440 Hz mód=igazolt
+Dekóder: normál=0, ford.=1, komp.=1, korai=1
+Goetzel hangolás: alsó=2100 felső=2440 Hz mód=igazolt
 ```
 
 1. **Kezdés:** a 1900/2240 Hz-es célpárnál a `vivő=0`, és az

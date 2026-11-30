@@ -51,39 +51,69 @@ static FrameCounts frameCountsReport = {};
 static uint32_t diagnosticsStartMs = 0;
 static uint8_t diagnosticsLine = 0;
 
+/**
+ * @brief Inicializálja a diagnosztikai információkat.
+ */
 void begin() {
     diagnostics.adcMin = 255;
     diagnosticsStartMs = millis();
 }
 
+/**
+ * @brief ADC mintavétel és a diagnosztikai információk frissítése.
+ * @param value Az ADC mintavétel értéke.
+ */
 void sample(uint8_t value) {
-    if (value < diagnostics.adcMin)
+    if (value < diagnostics.adcMin) {
         diagnostics.adcMin = value;
-    if (value > diagnostics.adcMax)
+    }
+    if (value > diagnostics.adcMax) {
         diagnostics.adcMax = value;
-    if (value == 0 || value == 255)
+    }
+    if (value == 0 || value == 255) {
         ++diagnostics.clippedSamples;
+    }
 }
-
+/**
+ * @brief Az alacsony és magas energia értékek frissítése a diagnosztikai információkban.
+ * @param low Az alacsony energia érték.
+ * @param high A magas energia érték.
+ */
 void energy(int32_t low, int32_t high) {
-    if (low > diagnostics.lowMax)
+
+    if (low > diagnostics.lowMax) {
         diagnostics.lowMax = low;
-    if (high > diagnostics.highMax)
+    }
+    if (high > diagnostics.highMax) {
         diagnostics.highMax = high;
+    }
+
     int32_t level = low > high ? low : high;
-    if (level < HGA_DECODER_ENERGY_THRESHOLD)
+    // Ha az energia szint alacsony, növelje a gyenge ablakok számlálóját.
+    if (level < HGA_DECODER_ENERGY_THRESHOLD) {
         ++diagnostics.weakWindows;
-    else if (high > low)
+    } else if (high > low) {
+        // Ha a magas energia érték nagyobb, növelje a magas döntések számlálóját.
         ++diagnostics.highDecisions;
-    else
+    } else {
+        // Ha az alacsony energia érték nagyobb, növelje az alacsony döntések számlálóját.
         ++diagnostics.lowDecisions;
+    }
 }
 
+/**
+ * @brief Az AC energia érték frissítése a diagnosztikai információkban.
+ * @param value Az AC energia érték.
+ */
 void acEnergy(uint32_t value) {
-    if (value > diagnostics.acMax)
+    if (value > diagnostics.acMax) {
         diagnostics.acMax = value;
+    }
 }
 
+/**
+ * @brief Túlfutás esemény kezelése.
+ */
 void overflow() { ++diagnostics.overflows; }
 
 /**
@@ -121,6 +151,15 @@ void decoded(HgaDecoderKind kind, HgaDecodeResult result) {
         ++diagnostics.frames;
 }
 
+/**
+ * @brief Szerviz függvény a diagnosztikai információk frissítéséhez és kiírásához.
+ * @param now Az aktuális idő milliszekundumban.
+ * @param carrier A vivőjel állapota.
+ * @param lowFrequency Az alacsony frekvencia értéke.
+ * @param tuningAttempted A hangolás próbálkozásának állapota.
+ * @param tuningConfirmed A hangolás megerősítésének állapota.
+ * @param tuningSearching A hangolás keresésének állapota.
+ */
 void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching) {
 #if !HGA_AUTO_TUNE
     (void)lowFrequency;
@@ -128,9 +167,12 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
     (void)tuningConfirmed;
     (void)tuningSearching;
 #endif
+
+    // Ha eltelt egy másodperc, frissítse a diagnosztikai információkat.
     if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
         diagnostics.durationMs = now - diagnosticsStartMs;
         diagnostics.carrier = carrier;
+
 #if HGA_AUTO_TUNE
         diagnostics.lowFrequency = lowFrequency;
         diagnostics.tuningAttempted = tuningAttempted;
@@ -144,11 +186,16 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         diagnosticsStartMs = now;
         diagnosticsLine = 1;
     }
-    if (diagnosticsLine == 0 || Serial.availableForWrite() < 63)
-        return;
 
+    // Ha nincs elég hely a sorban, várjon a következő alkalommal.
+    if (diagnosticsLine == 0 || Serial.availableForWrite() < 63) {
+        return;
+    }
+
+    // Kiírja a diagnosztikai információkat soronként.
     switch (diagnosticsLine++) {
         case 1:
+            Serial.println(F("----"));
             Serial.print(F("Mérés: ms="));
             Serial.print(diagnosticsReport.durationMs);
             Serial.print(F(" vivő="));
@@ -195,33 +242,32 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.println(diagnosticsReport.frames);
             break;
         case 7:
-            Serial.print(F("Idő össz.: normál="));
+            Serial.print(F("Dekóder: normál="));
             Serial.print(frameCountsReport.normal);
-            Serial.print(F(" ford.="));
-            Serial.println(frameCountsReport.inverted);
-            break;
-        case 8:
-            Serial.print(F("Idő össz.: komp.="));
+            Serial.print(F(", ford.="));
+            Serial.print(frameCountsReport.inverted);
+            Serial.print(F(", komp.="));
             Serial.print(frameCountsReport.compensated);
-            Serial.print(F(" korai="));
+            Serial.print(F(", korai="));
             Serial.println(frameCountsReport.early);
 #if !HGA_AUTO_TUNE
             diagnosticsLine = 0;
 #endif
             break;
 #if HGA_AUTO_TUNE
-        case 9:
-            Serial.print(F("Hangolás: alsó="));
+        case 8:
+            Serial.print(F("Goetzel hangolás: alsó="));
             Serial.print(diagnosticsReport.lowFrequency);
             Serial.print(F(" felső="));
             Serial.print(diagnosticsReport.lowFrequency + 340U);
             Serial.print(F(" Hz mód="));
-            if (diagnosticsReport.tuningConfirmed)
+            if (diagnosticsReport.tuningConfirmed) {
                 Serial.println(F("igazolt"));
-            else if (diagnosticsReport.tuningSearching)
+            } else if (diagnosticsReport.tuningSearching) {
                 Serial.println(F("keres"));
-            else
+            } else {
                 Serial.println(diagnosticsReport.tuningAttempted ? F("próba") : F("alap"));
+            }
             diagnosticsLine = 0;
             break;
 #endif
