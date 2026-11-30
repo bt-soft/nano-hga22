@@ -1,4 +1,8 @@
 #pragma once
+/**
+ * @file HgaAutoTuner.h
+ * @brief Az automatikus Goertzel hangolás kezelése
+ */
 
 #include <stdint.h>
 
@@ -16,9 +20,7 @@ class HgaAutoTuner {
     bool attempted() const { return attempted_; }
     bool confirmed() const { return confirmed_; }
     bool searching(uint32_t now, bool haveTime, uint32_t lastFrameMs) const {
-        return !(haveTime && static_cast<uint32_t>(now - lastFrameMs) < 30000UL) &&
-               !(!haveTime && now < 12000UL) &&
-               !(attempted_ && static_cast<uint32_t>(now - lastAttemptMs_) < 15000UL);
+        return !(haveTime && static_cast<uint32_t>(now - lastFrameMs) < 30000UL) && !(!haveTime && now < 12000UL) && !(attempted_ && static_cast<uint32_t>(now - lastAttemptMs_) < 15000UL);
     }
 
     void confirm() {
@@ -89,9 +91,7 @@ class HgaAutoTuner {
     }
 
   private:
-    static uint16_t distance(uint16_t a, uint16_t b) {
-        return a > b ? a - b : b - a;
-    }
+    static uint16_t distance(uint16_t a, uint16_t b) { return a > b ? a - b : b - a; }
 
     static const uint16_t minFrequency = 1200;
     static const uint16_t frequencyStep = 50;

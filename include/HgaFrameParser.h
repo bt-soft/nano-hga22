@@ -1,3 +1,7 @@
+/**
+ * @file HgaFrameParser.h
+ * @brief EFR-táviratokat keretez és érvényes időadatot keres.
+ */
 #pragma once
 
 #include <stdint.h>

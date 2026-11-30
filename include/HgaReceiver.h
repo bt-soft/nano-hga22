@@ -1,3 +1,8 @@
+
+/**
+ * @file HgaReceiver.h
+ * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
+ */
 #pragma once
 
 #include "HgaCarrierDetector.h"
@@ -19,11 +24,13 @@ class HgaReceiver {
      * @param sample A feldolgozandó minta.
      */
     void processSample(uint8_t sample);
+
     /**
      * @brief Visszaállítja a vevőt az alapállapotba.
      * @param invalidateSynchronization Igaz, ha a szinkronizációt is érvényteleníteni kell.
      */
     void reset(bool invalidateSynchronization = true);
+
     /**
      * @brief Előre lépteti a vevő belső óráját.
      * @param now Az aktuális idő milliszekundumban.
@@ -48,6 +55,16 @@ class HgaReceiver {
      */
     bool carrierPresent() const { return receptionPresent_; }
 
+    /**
+     * @brief Visszaadja a vett jel relatív erősségét 0–100-as skálán.
+     * @return A jel erőssége, ahol 0 a nem érzékelhető jel, 100 pedig a skála teteje.
+     */
+    uint8_t signalStrength() const;
+
+    /**
+     * @brief Visszaadja az alacsony frekvenciájú komponens frekvenciáját.
+     * @return Az alacsony frekvenciájú komponens frekvenciája.
+     */
     uint16_t lowFrequency() const {
 #if HGA_AUTO_TUNE
         return autoTuner_.lowFrequency();
@@ -56,6 +73,10 @@ class HgaReceiver {
 #endif
     }
 
+    /**
+     * @brief Ellenőrzi, hogy a hangolás megkísérelt-e.
+     * @return Igaz, ha a hangolás megkísérelt, hamis egyébként.
+     */
     bool tuningAttempted() const {
 #if HGA_AUTO_TUNE
         return autoTuner_.attempted();
@@ -64,6 +85,11 @@ class HgaReceiver {
 #endif
     }
 
+    /**
+     * @brief Ellenőrzi, hogy a hangolás megerősített-e.
+     * @param now Az aktuális idő milliszekundumban.
+     * @return Igaz, ha a hangolás megerősített, hamis egyébként.
+     */
     bool tuningConfirmed(uint32_t now) const {
 #if HGA_AUTO_TUNE
         return autoTuner_.confirmed() && haveTime_ && static_cast<uint32_t>(now - lastFrameMs_) < 30000UL;
@@ -73,6 +99,11 @@ class HgaReceiver {
 #endif
     }
 
+    /**
+     * @brief Ellenőrzi, hogy a hangolás keresés alatt van-e.
+     * @param now Az aktuális idő milliszekundumban.
+     * @return Igaz, ha a hangolás keresés alatt van, hamis egyébként.
+     */
     bool tuningSearching(uint32_t now) const {
 #if HGA_AUTO_TUNE
         return autoTuner_.searching(now, haveTime_, lastFrameMs_);
@@ -116,11 +147,14 @@ class HgaReceiver {
     void acceptTime(const HgaTime &received, uint32_t now);
 
     /**
-     * @brief A vevő dekódolói.
+     * @brief A vevő EFR időjel dekódolói.
      */
+    // normál és fordított: eltérően rendeli a 0 és 1 értéket a két frekvenciához;
     HgaDecoder normal_{HgaDecoderKind::NORMAL};
     HgaDecoder inverted_{HgaDecoderKind::INVERTED};
+    // kompenzált: figyelembe próbálja venni, ha az egyik frekvencia gyengébb;
     HgaDecoder compensated_{HgaDecoderKind::COMPENSATED};
+    // korai: a kompenzálthoz hasonló, de korábban mintavételezi a biteket.
     HgaDecoder early_{HgaDecoderKind::EARLY};
 
     // Goertzel algoritmus
@@ -150,6 +184,9 @@ class HgaReceiver {
 
     // Jel jelenléte
     bool signalPresent_ = false;
+
+    // A legutóbb mért frekvenciakomponens-energia
+    uint32_t signalEnergy_ = 0;
 
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;

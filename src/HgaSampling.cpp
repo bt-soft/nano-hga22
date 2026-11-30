@@ -1,3 +1,7 @@
+/**
+ * @file HgaSampling.cpp
+ * @brief Az ADC mintavételezés kezelése
+ */
 #include <Arduino.h>
 #include <util/atomic.h>
 

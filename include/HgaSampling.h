@@ -1,3 +1,8 @@
+
+/**
+ * @file HgaSampling.h
+ * @brief Az ADC és az időzítők hardveres kezelése.
+ */
 #pragma once
 
 class HgaReceiver;

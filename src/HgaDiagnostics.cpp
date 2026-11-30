@@ -1,3 +1,7 @@
+/**
+ * @file HgaDiagnostics.cpp
+ * @brief A diagnosztikai információk gyűjtése és kiírása a soros porton.
+ */
 #include "HgaDiagnostics.h"
 
 #ifdef __DEBUG__

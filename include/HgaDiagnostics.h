@@ -1,3 +1,7 @@
+/**
+ * @file HgaDiagnostics.h
+ * @brief A vételi diagnosztika gyűjtése és nem blokkoló soros port kiírása.
+ */
 #pragma once
 
 #include "defines.h"

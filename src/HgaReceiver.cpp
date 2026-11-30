@@ -1,8 +1,31 @@
+/**
+ * @file HgaReceiver.cpp
+ * @brief A vevő és az EFR idő dekóderek kezelése.
+ * (IEC 60870-5-1 FT1.2 időjel dekódolás)
+ * https://infosys.beckhoff.com/english.php?content=../content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html&id=
+ * https://k183.bake-neko.net/ji3bnb/pdf/teleswitch_document_004.pdf
+ */
 #include <Arduino.h>
+#include <math.h>
 
 #include "HgaDiagnostics.h"
 #include "HgaReceiver.h"
 #include "defines.h"
+
+/**
+ * @brief Visszaadja a jel erősségét (a térerőség kijelzésére).
+ *
+ * @return A jel erőssége 0 és 100 között.
+ */
+uint8_t HgaReceiver::signalStrength() const {
+    if (signalEnergy_ < HGA_DECODER_ENERGY_THRESHOLD) {
+        return 0;
+    }
+
+    // A Goertzel-energia a jelszint négyzetével arányos; a gyök ezért lineárisabb skálát ad.
+    float strength = sqrtf(static_cast<float>(signalEnergy_)) * 0.1f;
+    return strength >= 100.0f ? 100 : static_cast<uint8_t>(strength + 0.5f);
+}
 
 /**
  * @brief A dekóder által szolgáltatott idő eltárolása.
@@ -16,13 +39,16 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     lastFrameMs_ = now;
     haveTime_ = true;
     streamHealthy_ = true;
+
 #if HGA_AUTO_TUNE
+    // A hangolás megerősítése: mivel értelmeztünk egy időt,
+    // így a hangolás is helyesnek tekinthető, megtaláltuk a megfelelő frekvenciákat.
     autoTuner_.confirm();
 #endif
 }
 
 /**
- * @brief A dekódoló meghajtása a vevő számára.
+ * @brief A EFR időjel dekóder meghajtása.
  *
  * @param decoder A dekódoló példánya.
  * @param bit A feldolgozandó bit.
@@ -58,6 +84,7 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
     // A jel szintjének meghatározása a két frekvencia energiájából.
     int32_t level = low > high ? low : high;
+    signalEnergy_ = level > 0 ? static_cast<uint32_t>(level) : 0;
 
 #ifdef __DEBUG__
     HgaDiagnostics::energy(low, high);
@@ -114,10 +141,10 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
     // Inverted Dekóder meghajtása
     feedDecoder(inverted_, !highDecision, now);
 
-    // Compensated Dekóder meghajtása
+    // Kompenzált Dekóder meghajtása
     feedDecoder(compensated_, !compensatedDecision, now);
 
-    // Early Dekóder meghajtása
+    // Korai Dekóder meghajtása
     feedDecoder(early_, !compensatedDecision, now);
 }
 
@@ -134,7 +161,7 @@ void HgaReceiver::processSample(uint8_t sample) {
 
     int32_t low, high;
 
-    // Ha a Goertzel algoritmus nem tudott új értéket szolgáltatni, kilépünk.
+    // Ha a Goertzel algoritmus nem tudott új értéket szolgáltatni, akkor kilépünk.
     if (!goertzel_.push(sample, low, high)) {
         return;
     }
@@ -142,6 +169,7 @@ void HgaReceiver::processSample(uint8_t sample) {
     uint32_t now = millis();
 
 #if HGA_AUTO_TUNE
+    // Automatikus hangolás: ha az autoTuner új frekvenciát talált, frissítjük a Goertzel algoritmust.
     if (autoTuner_.push(goertzel_, now, haveTime_, lastFrameMs_)) {
         goertzel_.setLowFrequency(autoTuner_.lowFrequency());
         reset(false);
@@ -178,6 +206,7 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
 #if HGA_AUTO_TUNE
     autoTuner_.resetScan();
 #endif
+    signalEnergy_ = 0;
     signalPresent_ = false;
     weakRun_ = 0;
     carrierDetector_.reset();
@@ -195,7 +224,7 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
 }
 
 /**
- * @brief A vevő órájának előrehaladása.
+ * @brief A vevő órájának továbbléptetése.
  *
  * @param now Az aktuális idő milliszekundumban.
  */

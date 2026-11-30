@@ -1,3 +1,7 @@
+/**
+ * @file HgaDisplay.cpp
+ * @brief A kijelző kezelése
+ */
 #include <Adafruit_GFX.h>
 #include <Adafruit_PCD8544.h>
 #include <Arduino.h>
@@ -68,7 +72,22 @@ static void drawCarrierIcon(bool carrierPresent) {
 }
 
 /**
- * @brief Kirajzolja a státuszsávot a kijelzőn.
+ * @brief Kirajzolja a jelerősség-csíkot a dátum alatti szabad területre.
+ *
+ * @param strength A jel erőssége 0–100-as skálán.
+ */
+static void drawSignalStrength(uint8_t strength) {
+    lcd.fillRect(0, 42, 84, 6, WHITE);
+    lcd.drawRect(2, 43, 80, 5, BLACK);
+    uint8_t fillWidth = static_cast<uint8_t>((static_cast<uint16_t>(78) * strength + 50) / 100);
+    if (fillWidth > 0) {
+        lcd.fillRect(3, 44, fillWidth, 3, BLACK);
+    }
+    lcd.display();
+}
+
+/**
+ * @brief Kirajzolja a felső státuszsávot a kijelzőn.
  *
  * @param carrierPresent Igaz, ha vivő érzékelhető.
  * @param synced Igaz, ha a szinkronizáció jelen van.
@@ -188,7 +207,7 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
 
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK, WHITE);
-    lcd.setCursor(0, 34);
+    lcd.setCursor(0, 30);
 
     if (valid) {
 
@@ -280,6 +299,14 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
         dateInitialized = true;
         previousDateValid = showTime;
         previousDate = shownTime;
+    }
+
+    static uint8_t previousSignalStrength = 255;
+    uint8_t signalStrength = receiver.signalStrength();
+    if (previousSignalStrength != signalStrength) {
+        drawSignalStrength(signalStrength);
+        HgaSampling::service(receiver);
+        previousSignalStrength = signalStrength;
     }
 }
 

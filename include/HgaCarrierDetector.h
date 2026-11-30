@@ -1,3 +1,11 @@
+/**
+ * @file HgaCarrierDetector.h
+ * @brief A vivőjel észlelése.
+ *  Amikor a rendszer nem továbbít felhasználói adatokat (üresjáratban/szünetekben van), nem a frekvenciáját változtatja meg, hanem időszinkronizációs jeleket (időkódot) sugároz 12–15 másodpercenként.
+ *  Az a folyamatos sípoló hang az adó nyugalmi vivőjele, amely az FSK magas frekvenciájú értékének (Mark / logikai 1-es) felel meg.
+ * Ezt a sipolást figyeljük a "vivőjel" észlelése során.
+ *
+ */
 #pragma once
 
 #include <stdint.h>

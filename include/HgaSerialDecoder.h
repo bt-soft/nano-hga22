@@ -1,3 +1,7 @@
+/**
+ * @file HgaSerialDecoder.h
+ * @brief Az FSK-döntésekből 200 Bd sebességű, 8E1 formátumú bájtokat dekódol.
+ */
 #pragma once
 
 #include <stdint.h>

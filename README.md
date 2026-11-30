@@ -385,6 +385,12 @@ fogadja el. Az ellenőrzőösszegen és a keret alakján túl ellenőrzi többek
 között az idő érvényességi jelzőjét, az óra, perc és másodperc tartományát,
 valamint a dátumot. Csak ezek után kerül sor az óra beállítására.
 
+További források:
+
+- [EFR táviratformátum és időszinkronizálás](https://k183.bake-neko.net/ji3bnb/pdf/teleswitch_document_004.pdf).
+- [IEC 60870-5-101 táviratszerkezet és FT1.2 keret](https://infosys.beckhoff.com/content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html).
+  A keret hasonlósága nem jelenti a teljes IEC-szabvány megvalósítását.
+
 Ezért három különböző állapotot érdemes megkülönböztetni:
 
 1. **Carrier:** a keresett frekvenciák környékén tartós jel látható.

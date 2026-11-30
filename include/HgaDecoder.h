@@ -1,3 +1,7 @@
+/**
+ * @file HgaDecoder.h
+ * @brief A soros EFR dekóderek és a táviratellenőrző kezelése.
+ */
 #pragma once
 
 #include "HgaFrameParser.h"

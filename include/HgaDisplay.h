@@ -1,3 +1,7 @@
+/**
+ * @file HgaDisplay.h
+ * @brief A Nokia 5110-eskijelző inicializálása és frissítése.
+ */
 #pragma once
 
 #include <stdint.h>

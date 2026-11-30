@@ -1,3 +1,9 @@
+
+/**
+ * @file HgaGoertzel.h
+ * @brief Két Goertzel-szűrővel méri az FSK két frekvenciájának energiáját.
+ * A HGA_AUTO_TUNE makró engedélyezése esetén a szűrők automatikusan hangolódnak a célfrekvenciákhoz.
+ */
 #pragma once
 
 #include <math.h>
@@ -25,9 +31,7 @@ class HgaGoertzel {
         highCoefficient_ = frequency == 1900 ? -6140 : coefficient(frequency + 340);
     }
 
-    int32_t probe(int16_t probeCoefficient) const {
-        return energy(probeCoefficient, (sum_ + 20U) / 40U);
-    }
+    int32_t probe(int16_t probeCoefficient) const { return energy(probeCoefficient, (sum_ + 20U) / 40U); }
 #endif
 
     /** @brief Elveti az eddig gyűjtött mintákat és új ablakot kezd. */

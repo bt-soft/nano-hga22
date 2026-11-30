@@ -1,6 +1,6 @@
 /**
  * @file HgaTime.h
- * @brief HGA22 vevőhöz kapcsolódó típusok és segédfüggvények.
+ * @brief HGA22 vevőhöz kapcsolódó idő és dátumtípusok és segédfüggvények.
  */
 #pragma once
 
@@ -93,4 +93,3 @@ inline void hgaAdvanceSecond(HgaTime &t) {
     // Egy év hozzáadása az időhöz.
     ++t.year;
 }
-
