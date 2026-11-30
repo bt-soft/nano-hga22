@@ -62,6 +62,18 @@ class HgaReceiver {
     uint8_t signalStrength() const;
 
     /**
+     * @brief Jel-zaj viszony becslése a lekevert jel energiája alapján.
+     * @return A becsült SNR dB-ben, -20 és +20 dB közé korlátozva.
+     */
+    int8_t snrDb() const;
+
+    /**
+     * @brief Ellenőrzi, hogy rendelkezésre áll-e SNR-becslés.
+     * @return Igaz, ha már van mérhető váltakozó energia.
+     */
+    bool hasSnrEstimate() const { return snrAvailable_; }
+
+    /**
      * @brief Visszaadja az alacsony frekvenciájú komponens frekvenciáját.
      * @return Az alacsony frekvenciájú komponens frekvenciája.
      */
@@ -130,6 +142,14 @@ class HgaReceiver {
     void processEnergy(int32_t low, int32_t high, uint32_t now);
 
     /**
+     * @brief Frissíti a lekevert jel SNR-becslését.
+     * @param low Az alacsonyabb frekvencia Goertzel-energiája.
+     * @param high A magasabb frekvencia Goertzel-energiája.
+     * @param acEnergy A teljes ablak váltakozó energiája.
+     */
+    void updateSnr(int32_t low, int32_t high, uint32_t acEnergy);
+
+    /**
      * @brief A dekóder táplálása a vevő számára.
      *
      * @param decoder A dekódoló példánya.
@@ -187,6 +207,11 @@ class HgaReceiver {
 
     // A legutóbb mért frekvenciakomponens-energia
     uint32_t signalEnergy_ = 0;
+
+    // Simított jel- és maradékzaj-energia az SNR becsléséhez
+    uint32_t snrSignalPower_ = 0;
+    uint32_t snrNoisePower_ = 0;
+    bool snrAvailable_ = false;
 
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;

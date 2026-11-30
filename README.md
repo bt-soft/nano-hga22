@@ -119,13 +119,23 @@ L1/C1/C4 antenna-kör
 ### Kijelző és szinkronállapot
 
 A kijelző felső sorában a `Carrier`, a `Sync` és a mért Vcc jelenik meg;
-alatta az idő és a dátum látható. A `Carrier` a frekvenciaenergia-
-detektor állapota. A `Sync` akkor aktív, ha van elfogadott idő, a
-jelfolyam állapota egészséges, az utolsó érvényes időtávirat 30
-másodpercnél frissebb, és az utolsó megfelelő energiájú vétel 1
-másodpercnél frissebb. Emiatt a `Carrier=1` önmagában nem jelent
+alatta az idő és a dátum, legalul pedig az SNR-becslés látható. A `Carrier`
+a frekvenciaenergia-detektor állapota. A `Sync` akkor aktív, ha van
+elfogadott idő, a jelfolyam állapota egészséges, az utolsó érvényes
+időtávirat 30 másodpercnél frissebb, és az utolsó megfelelő energiájú
+vétel 1 másodpercnél frissebb. Emiatt a `Carrier=1` önmagában nem jelent
 szinkronizált órát. A már elfogadott idő vételkieséskor is továbbjár,
 így a kijelzett idő önmagában nem bizonyít friss szinkront.
+
+Az alsó `SNR`-érték becslés: a nagyobbik Goertzel-energiát a 40 mintás
+ablak váltakozó energiájára skálázza, majd a fennmaradó energiához
+hasonlítja. Az eredmény 160 ms-os exponenciális átlagolás után jelenik
+meg, -20 és +20 dB közé korlátozva. A fennmaradó energia a zaj mellett
+interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmazza,
+ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
+sávban mért jel/zavar arányának közelítése. A kijelző csak aktív `Carrier`
+jelnél mutat SNR-t; a közeli frekvenciájú zavar ettől még nem különíthető el
+a HGA22-jeltől.
 
 A Nano a Vcc-t induláskor, majd percenként méri az ATmega belső
 referenciájával. A mérés rövid időre leállítja a mintavételezést és

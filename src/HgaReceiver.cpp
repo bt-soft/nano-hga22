@@ -28,6 +28,62 @@ uint8_t HgaReceiver::signalStrength() const {
 }
 
 /**
+ * @brief Visszaadja a lekevert jel becsült jel-zaj viszonyát.
+ *
+ * @return A becsült SNR dB-ben, -20 és +20 dB közé korlátozva.
+ */
+int8_t HgaReceiver::snrDb() const {
+    if (!snrAvailable_ || snrSignalPower_ == 0) {
+        return -20;
+    }
+
+    uint32_t noisePower = snrNoisePower_ == 0 ? 1 : snrNoisePower_;
+    float ratio = static_cast<float>(snrSignalPower_) / static_cast<float>(noisePower);
+    float value = 10.0f * log10f(ratio);
+
+    if (value <= -20.0f) {
+        return -20;
+    }
+    if (value >= 20.0f) {
+        return 20;
+    }
+    return static_cast<int8_t>(value >= 0.0f ? value + 0.5f : value - 0.5f);
+}
+
+/**
+ * @brief A célhang teljesítményét és a fennmaradó váltakozó energiát becsli.
+ *
+ * @param low Az alacsonyabb frekvencia Goertzel-energiája.
+ * @param high A magasabb frekvencia Goertzel-energiája.
+ * @param acEnergy A teljes ablak váltakozó energiája.
+ */
+void HgaReceiver::updateSnr(int32_t low, int32_t high, uint32_t acEnergy) {
+    if (acEnergy == 0) {
+        snrSignalPower_ = 0;
+        snrNoisePower_ = 0;
+        snrAvailable_ = false;
+        return;
+    }
+
+    int32_t peak = low > high ? low : high;
+    uint32_t tonePower = peak > 0 ? (static_cast<uint32_t>(peak) + 10U) / 20U : 0;
+    if (tonePower > acEnergy) {
+        tonePower = acEnergy;
+    }
+    uint32_t noisePower = acEnergy - tonePower;
+
+    if (!snrAvailable_) {
+        snrSignalPower_ = tonePower;
+        snrNoisePower_ = noisePower;
+        snrAvailable_ = true;
+        return;
+    }
+
+    snrSignalPower_ = (snrSignalPower_ * 15U + tonePower) / 16U;
+    snrNoisePower_ = (snrNoisePower_ * 15U + noisePower) / 16U;
+}
+
+/**
  * @brief A dekóder által szolgáltatott idő eltárolása.
  *
  * @param received A kapott idő.
@@ -184,6 +240,7 @@ void HgaReceiver::processSample(uint8_t sample) {
 
         // AC energia lekérdezése
         if (goertzel_.acEnergy(acEnergy)) {
+            updateSnr(low, high, acEnergy);
             receptionPresent_ = carrierDetector_.push(low, high, acEnergy);
 
 #ifdef __DEBUG__
@@ -207,6 +264,9 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
     autoTuner_.resetScan();
 #endif
     signalEnergy_ = 0;
+    snrSignalPower_ = 0;
+    snrNoisePower_ = 0;
+    snrAvailable_ = false;
     signalPresent_ = false;
     weakRun_ = 0;
     carrierDetector_.reset();

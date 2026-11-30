@@ -4103,6 +4103,10 @@
 		(at 265.43 99.06)
 		(uuid "fc0a4538-7562-40a9-a85c-596c29b622e3")
 	)
+	(no_connect
+		(at 240.03 91.44)
+		(uuid "fc18f21f-719e-46af-acbd-9a9f2126bb95")
+	)
 	(wire
 		(pts
 			(xy 31.75 110.49) (xy 35.56 110.49)
@@ -4912,16 +4916,6 @@
 			(type default)
 		)
 		(uuid "8cf52a2e-2fcf-486d-bcb4-945ba1e17fe5")
-	)
-	(wire
-		(pts
-			(xy 228.6 91.44) (xy 240.03 91.44)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8d58a15e-0a0b-43ed-a16b-ebfdfe68fa16")
 	)
 	(wire
 		(pts
@@ -5853,28 +5847,6 @@
 		(uuid "9e1cef5f-41b1-4c46-acd1-fa0d4c4346b2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 240.03 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "AGC PWM"
-		(shape output)
-		(at 228.6 91.44 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "9f3dc6a2-849b-410a-be08-9ac50512fbb9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 228.6 91.44 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

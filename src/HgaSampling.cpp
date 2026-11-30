@@ -10,6 +10,7 @@
 #include "HgaSampling.h"
 #include "defines.h"
 
+// ADC mintavételezési sor és vezérlő változók.
 static volatile uint8_t adcQueue[256];
 static volatile uint8_t adcWrite = 0;
 static volatile uint8_t adcRead = 0;
@@ -20,10 +21,11 @@ static volatile bool adcOverflow = false;
  */
 ISR(TIMER2_COMPA_vect) {
 
-    if (ADCSRA & _BV(ADSC)) // ADC éppen konverzióban van
+    if (ADCSRA & _BV(ADSC)) { // ADC éppen konverzióban van
         adcOverflow = true;
-    else
-        ADCSRA |= _BV(ADSC); // Indítsa el az ADC konverziót
+    } else {
+        ADCSRA |= _BV(ADSC); // Az ADC konverzió indítása
+    }
 }
 
 /**
@@ -44,8 +46,11 @@ ISR(ADC_vect) {
  * @brief Inicializálja a mintavételezést.
  */
 void HgaSampling::begin() {
-    digitalWrite(5, LOW);
-    pinMode(5, OUTPUT);
+
+    // AGC PWM kiszedve
+    //  digitalWrite(5, LOW); // Az AGC PWM kimenete
+    //  pinMode(5, OUTPUT);   // Az AGC PWM kimenet beállítása
+
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
     TCCR1B = 0;                      // Timer1 leállítása a konfigurálás előtt
     TCCR1A = _BV(COM1A0);            //  OC1A összehasonlító kimenet beállítása
@@ -92,9 +97,13 @@ void HgaSampling::service(HgaReceiver &receiver) {
  * @return Az ADC konverzió eredménye.
  */
 static uint16_t readAdcConversion() {
-    ADCSRA |= _BV(ADSC);
+    ADCSRA |= _BV(ADSC); // ADC konverzió indítása
+
+    // Várakozás az ADC konverzió befejezésére
     while (ADCSRA & _BV(ADSC)) {
     }
+
+    // ADC konverzió eredményének visszaadása
     return ADC;
 }
 
@@ -143,9 +152,9 @@ bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
     TCCR2B = savedTimer2Control; // Timer2 vezérlő regiszter visszaállítása
     TIMSK2 = savedTimer2Mask;    // Timer2 megszakítási maszk regiszter visszaállítása
 
-    if (result == 0)
+    if (result == 0) {
         return false;
-
+    }
     // A mérés eredményének feldolgozása és a Vcc feszültség kiszámítása
     volts = (1126400.0f / static_cast<float>(result)) / 1000.0f;
     return true;

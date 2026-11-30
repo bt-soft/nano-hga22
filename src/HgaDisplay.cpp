@@ -1,6 +1,6 @@
 /**
  * @file HgaDisplay.cpp
- * @brief A kijelző kezelése
+ * @brief A Nokia 5110-es kijelző kezelése
  */
 #include <Adafruit_GFX.h>
 #include <Adafruit_PCD8544.h>
@@ -12,6 +12,7 @@
 #include "HgaSampling.h"
 #include "defines.h"
 
+// A kijelző objektuma és inicializálása, a 6, 7 és 4 lábakhoz csatlakoztatjuk.
 static Adafruit_PCD8544 lcd(6, 7, 4);
 
 /**
@@ -38,6 +39,7 @@ static void printVoltage(const char *text) {
 static void drawCarrierIcon(bool carrierPresent) {
     lcd.fillRect(0, 0, 28, 7, WHITE);
 
+    // Antenna rajzolása a státuszsáv bal oldalán.
     const uint8_t antennaX = 14;
     lcd.drawFastVLine(antennaX, 3, 4, BLACK);
     lcd.drawFastHLine(11, 6, 7, BLACK);
@@ -48,22 +50,26 @@ static void drawCarrierIcon(bool carrierPresent) {
         return;
     }
 
+    // Hullám az antenna körül, a bal oldalra
     lcd.drawPixel(12, 2, BLACK);
     lcd.drawPixel(11, 3, BLACK);
     lcd.drawPixel(10, 4, BLACK);
     lcd.drawPixel(11, 5, BLACK);
 
+    // hullám az antenna körül, a jobb oldalra
     lcd.drawPixel(16, 2, BLACK);
     lcd.drawPixel(17, 3, BLACK);
     lcd.drawPixel(18, 4, BLACK);
     lcd.drawPixel(17, 5, BLACK);
 
+    // hullám az antenna körül, a bal oldalra feljebb
     lcd.drawPixel(10, 1, BLACK);
     lcd.drawPixel(9, 2, BLACK);
     lcd.drawPixel(8, 3, BLACK);
     lcd.drawPixel(8, 4, BLACK);
     lcd.drawPixel(9, 5, BLACK);
 
+    // hullám az antenna körül, a jobb oldalra feljebb
     lcd.drawPixel(18, 1, BLACK);
     lcd.drawPixel(19, 2, BLACK);
     lcd.drawPixel(20, 3, BLACK);
@@ -72,17 +78,50 @@ static void drawCarrierIcon(bool carrierPresent) {
 }
 
 /**
- * @brief Kirajzolja a jelerősség-csíkot a dátum alatti szabad területre.
+ * @brief Kirajzolja az SNR-becslést a dátum alatti szabad területre.
  *
- * @param strength A jel erőssége 0–100-as skálán.
+ * @param valid Igaz, ha rendelkezésre áll SNR-becslés.
+ * @param snrDb A becsült jel-zaj viszony dB-ben.
  */
-static void drawSignalStrength(uint8_t strength) {
+static void drawSignalToNoise(bool valid, int8_t snrDb) {
+
     lcd.fillRect(0, 42, 84, 6, WHITE);
-    lcd.drawRect(2, 43, 80, 5, BLACK);
-    uint8_t fillWidth = static_cast<uint8_t>((static_cast<uint16_t>(78) * strength + 50) / 100);
-    if (fillWidth > 0) {
-        lcd.fillRect(3, 44, fillWidth, 3, BLACK);
+    lcd.setFont(&Picopixel);
+    lcd.setTextColor(BLACK, WHITE);
+    lcd.setCursor(0, 47);
+
+    lcd.print(F("SNR"));
+    lcd.drawRect(14, 43, 49, 5, BLACK);
+
+    int16_t boundedDb = snrDb;
+    if (boundedDb < -20) {
+        boundedDb = -20;
+    } else if (boundedDb > 20) {
+        boundedDb = 20;
     }
+
+    // Számítás a kitöltési szélességhez a boundedDb alapján.
+    uint8_t fillWidth = valid ? static_cast<uint8_t>((boundedDb + 20) * 47 / 40) : 0;
+    if (fillWidth > 0) {
+        lcd.fillRect(15, 44, fillWidth, 3, BLACK);
+    }
+
+    char snrText[8];
+    if (valid) {
+        snprintf(snrText, sizeof(snrText), "%+ddB", static_cast<int>(snrDb));
+    } else {
+        snprintf(snrText, sizeof(snrText), "--dB");
+    }
+
+    // Szöveg határainak meghatározása a jobb oldali igazításhoz.
+    int16_t boundsX;
+    int16_t boundsY;
+    uint16_t textWidth;
+    uint16_t textHeight;
+    lcd.getTextBounds(snrText, 0, 0, &boundsX, &boundsY, &textWidth, &textHeight);
+    lcd.setCursor(84 - textWidth - boundsX, 47);
+    lcd.print(snrText);
+    lcd.setFont();
     lcd.display();
 }
 
@@ -301,12 +340,15 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
         previousDate = shownTime;
     }
 
-    static uint8_t previousSignalStrength = 255;
-    uint8_t signalStrength = receiver.signalStrength();
-    if (previousSignalStrength != signalStrength) {
-        drawSignalStrength(signalStrength);
+    static int8_t previousSnrDb = -21;
+    static bool previousSnrValid = false;
+    bool snrValid = receiver.hasSnrEstimate() && carrierPresent;
+    int8_t snrDb = snrValid ? receiver.snrDb() : -20;
+    if (previousSnrValid != snrValid || (snrValid && previousSnrDb != snrDb)) {
+        drawSignalToNoise(snrValid, snrDb);
         HgaSampling::service(receiver);
-        previousSignalStrength = signalStrength;
+        previousSnrDb = snrDb;
+        previousSnrValid = snrValid;
     }
 }
 
