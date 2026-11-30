@@ -47,13 +47,13 @@ ISR(ADC_vect) {
  */
 void HgaSampling::begin() {
 
-    // AGC PWM kiszedve
+    // TODO: AGC PWM kiszedve
     //  digitalWrite(5, LOW); // Az AGC PWM kimenete
     //  pinMode(5, OUTPUT);   // Az AGC PWM kimenet beállítása
 
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
     TCCR1B = 0;                      // Timer1 leállítása a konfigurálás előtt
-    TCCR1A = _BV(COM1A0);            //  OC1A összehasonlító kimenet beállítása
+    TCCR1A = _BV(COM1A0);            // OC1A összehasonlító kimenet beállítása
     OCR1A = 59;                      // Az összehasonlító regiszter értéke, a 133 kHz-es jelhez
     TCNT1 = 0;                       // Timer1 számláló inicializálása
     TCCR1B = _BV(WGM12) | _BV(CS10); // Timer1 CTC mód és órajel beállítása
