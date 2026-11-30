@@ -212,6 +212,11 @@ class HgaReceiver {
     uint32_t snrSignalPower_ = 0;
     uint32_t snrNoisePower_ = 0;
     bool snrAvailable_ = false;
+    
+    // Stabil SNR érték (kevesebb frissítéshez)
+    int8_t lastStableSnrDb_ = -20;
+    uint8_t snrStabilityCounter_ = 0;
+    static constexpr uint8_t SNR_STABILITY_THRESHOLD = 8;
 
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;

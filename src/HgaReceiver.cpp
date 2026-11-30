@@ -79,8 +79,9 @@ void HgaReceiver::updateSnr(int32_t low, int32_t high, uint32_t acEnergy) {
         return;
     }
 
-    snrSignalPower_ = (snrSignalPower_ * 15U + tonePower) / 16U;
-    snrNoisePower_ = (snrNoisePower_ * 15U + noisePower) / 16U;
+    // Az új mérések súlyozott átlagolása a jel és zaj teljesítményére.
+    snrSignalPower_ = (snrSignalPower_ * 31U + tonePower) / 32U;
+    snrNoisePower_ = (snrNoisePower_ * 31U + noisePower) / 32U;
 }
 
 /**

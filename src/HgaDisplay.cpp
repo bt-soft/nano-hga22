@@ -365,6 +365,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 
     static int8_t previousSnrDb = -21;
     static bool previousSnrValid = false;
+    static uint32_t lastSnrUpdate = 0;
     HgaSampling::service(receiver);
     bool snrValid = receiver.hasSnrEstimate() && receiver.carrierPresent();
     int8_t snrDb;
@@ -374,11 +375,16 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 #endif
         snrDb = snrValid ? receiver.snrDb() : -20;
     }
-    if (previousSnrValid != snrValid || (snrValid && previousSnrDb != snrDb)) {
+    
+    // Az SNR értéket csak frissítjük, ha 250ms eltelt (kevesebb ingadozás)
+    bool shouldUpdateSnr = (now - lastSnrUpdate) >= 250;
+    
+    if (shouldUpdateSnr && (previousSnrValid != snrValid || (snrValid && previousSnrDb != snrDb))) {
         drawSignalToNoise(snrValid, snrDb, receiver);
         HgaSampling::service(receiver);
         previousSnrDb = snrDb;
         previousSnrValid = snrValid;
+        lastSnrUpdate = now;
     }
 }
 

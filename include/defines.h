@@ -6,7 +6,7 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-#define __DEBUG__
+// #define __DEBUG__
 #endif
 
 // A gyengébb jelhez (áthangolt  DCF-77 antennához)
