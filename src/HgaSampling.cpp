@@ -14,7 +14,14 @@
 static volatile uint8_t adcQueue[256];
 static volatile uint8_t adcWrite = 0;
 static volatile uint8_t adcRead = 0;
-static volatile bool adcOverflow = false;
+static const uint8_t ADC_OVERFLOW_BUSY = 1;
+static const uint8_t ADC_OVERFLOW_FULL = 2;
+static volatile uint8_t adcOverflow = 0;
+#ifdef __DEBUG__
+static volatile uint8_t adcQueuePeak = 0;
+volatile HgaSampling::Phase HgaSampling::currentPhase = HgaSampling::Phase::OTHER;
+static volatile HgaSampling::Phase queueFullPhase = HgaSampling::Phase::OTHER;
+#endif
 
 /**
  * @brief Timer2 összehasonlító megszakítás kezelése.
@@ -22,7 +29,7 @@ static volatile bool adcOverflow = false;
 ISR(TIMER2_COMPA_vect) {
 
     if (ADCSRA & _BV(ADSC)) { // ADC éppen konverzióban van
-        adcOverflow = true;
+        adcOverflow |= ADC_OVERFLOW_BUSY;
     } else {
         ADCSRA |= _BV(ADSC); // Az ADC konverzió indítása
     }
@@ -35,10 +42,21 @@ ISR(ADC_vect) {
     uint8_t next = adcWrite + 1;
     uint8_t sample = ADCH;
     if (next == adcRead) {
-        adcOverflow = true;
+#ifdef __DEBUG__
+        if (!(adcOverflow & ADC_OVERFLOW_FULL)) {
+            queueFullPhase = HgaSampling::currentPhase;
+        }
+#endif
+        adcOverflow |= ADC_OVERFLOW_FULL;
     } else {
         adcQueue[adcWrite] = sample;
         adcWrite = next;
+#ifdef __DEBUG__
+        uint8_t queued = static_cast<uint8_t>(next - adcRead);
+        if (queued > adcQueuePeak) {
+            adcQueuePeak = queued;
+        }
+#endif
     }
 }
 
@@ -73,15 +91,28 @@ void HgaSampling::begin() {
  * @param receiver A vevő példánya.
  */
 void HgaSampling::service(HgaReceiver &receiver) {
-    if (adcOverflow) {
 #ifdef __DEBUG__
-        HgaDiagnostics::overflow();
+    PhaseScope phase(Phase::SAMPLES);
+#endif
+    if (adcOverflow) {
+        uint8_t overflow;
+#ifdef __DEBUG__
+        Phase fullPhase;
 #endif
         // Ha ADC túlcsordulás történt, állítsa vissza az olvasási mutatót és törölje a túlcsordulás jelzőt.
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+            overflow = adcOverflow;
+#ifdef __DEBUG__
+            fullPhase = queueFullPhase;
+#endif
             adcRead = adcWrite;
-            adcOverflow = false;
+            adcOverflow = 0;
         }
+#ifdef __DEBUG__
+        HgaDiagnostics::overflow((overflow & ADC_OVERFLOW_FULL) != 0, (overflow & ADC_OVERFLOW_BUSY) != 0, fullPhase);
+#else
+        (void)overflow;
+#endif
         receiver.reset();
     }
     uint8_t pendingEnd = adcWrite;
@@ -91,6 +122,17 @@ void HgaSampling::service(HgaReceiver &receiver) {
         receiver.processSample(sample);
     }
 }
+
+#ifdef __DEBUG__
+uint8_t HgaSampling::takeQueuePeak() {
+    uint8_t peak;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        peak = adcQueuePeak;
+        adcQueuePeak = static_cast<uint8_t>(adcWrite - adcRead);
+    }
+    return peak;
+}
+#endif
 
 /**
  * @brief Elvégzi az ADC konverziót és visszaadja az eredményt.

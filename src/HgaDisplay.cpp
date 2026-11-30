@@ -82,16 +82,25 @@ static void drawCarrierIcon(bool carrierPresent) {
  *
  * @param valid Igaz, ha rendelkezésre áll SNR-becslés.
  * @param snrDb A becsült jel-zaj viszony dB-ben.
+ * @param receiver A mintákat feldolgozó vevő.
  */
-static void drawSignalToNoise(bool valid, int8_t snrDb) {
+static void drawSignalToNoise(bool valid, int8_t snrDb, HgaReceiver &receiver) {
 
-    lcd.fillRect(0, 42, 84, 6, WHITE);
+#ifdef __DEBUG__
+    HgaSampling::PhaseScope phase(HgaSampling::Phase::SNR);
+#endif
+    HgaSampling::service(receiver);
+    for (uint8_t x = 0; x < 84; x += 12) {
+        lcd.fillRect(x, 42, 12, 6, WHITE);
+        HgaSampling::service(receiver);
+    }
     lcd.setFont(&Picopixel);
     lcd.setTextColor(BLACK, WHITE);
     lcd.setCursor(0, 47);
 
     lcd.print(F("SNR"));
     lcd.drawRect(14, 43, 49, 5, BLACK);
+    HgaSampling::service(receiver);
 
     int16_t boundedDb = snrDb;
     if (boundedDb < -20) {
@@ -102,8 +111,13 @@ static void drawSignalToNoise(bool valid, int8_t snrDb) {
 
     // Számítás a kitöltési szélességhez a boundedDb alapján.
     uint8_t fillWidth = valid ? static_cast<uint8_t>((boundedDb + 20) * 47 / 40) : 0;
-    if (fillWidth > 0) {
-        lcd.fillRect(15, 44, fillWidth, 3, BLACK);
+    for (uint8_t x = 0; x < fillWidth; x += 12) {
+        uint8_t width = fillWidth - x;
+        if (width > 12) {
+            width = 12;
+        }
+        lcd.fillRect(15 + x, 44, width, 3, BLACK);
+        HgaSampling::service(receiver);
     }
 
     char snrText[8];
@@ -135,6 +149,9 @@ static void drawSignalToNoise(bool valid, int8_t snrDb) {
  * @param updateVoltage Újra kell rajzolni a tápfeszültséget.
  */
 static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateVoltage, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+#ifdef __DEBUG__
+    HgaSampling::PhaseScope phase(HgaSampling::Phase::STATUS);
+#endif
     lcd.setTextSize(1);
     lcd.setFont(&Picopixel);
 
@@ -188,6 +205,9 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
  * @param updateOnes Újra kell rajzolni a másodperc egyes számjegyét.
  */
 static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, bool updateSeparator, bool updateTens, bool updateOnes, HgaReceiver &receiver) {
+#ifdef __DEBUG__
+    HgaSampling::PhaseScope phase(HgaSampling::Phase::TIME);
+#endif
     lcd.setFont();
 
     // Óra és perc frissítése a kijelzőn
@@ -244,6 +264,9 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
  */
 static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
 
+#ifdef __DEBUG__
+    HgaSampling::PhaseScope phase(HgaSampling::Phase::DATE);
+#endif
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK, WHITE);
     lcd.setCursor(0, 30);
@@ -342,10 +365,17 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 
     static int8_t previousSnrDb = -21;
     static bool previousSnrValid = false;
-    bool snrValid = receiver.hasSnrEstimate() && carrierPresent;
-    int8_t snrDb = snrValid ? receiver.snrDb() : -20;
+    HgaSampling::service(receiver);
+    bool snrValid = receiver.hasSnrEstimate() && receiver.carrierPresent();
+    int8_t snrDb;
+    {
+#ifdef __DEBUG__
+        HgaSampling::PhaseScope phase(HgaSampling::Phase::SNR);
+#endif
+        snrDb = snrValid ? receiver.snrDb() : -20;
+    }
     if (previousSnrValid != snrValid || (snrValid && previousSnrDb != snrDb)) {
-        drawSignalToNoise(snrValid, snrDb);
+        drawSignalToNoise(snrValid, snrDb, receiver);
         HgaSampling::service(receiver);
         previousSnrDb = snrDb;
         previousSnrValid = snrValid;

@@ -49,7 +49,10 @@ void loop() {
     receiver.advanceClock(now);
 
 #ifdef __DEBUG__
-    HgaDiagnostics::service(now, receiver.carrierPresent(), receiver.lowFrequency(), receiver.tuningAttempted(), receiver.tuningConfirmed(now), receiver.tuningSearching(now));
+    {
+        HgaSampling::PhaseScope phase(HgaSampling::Phase::DIAGNOSTICS);
+        HgaDiagnostics::service(now, receiver.carrierPresent(), receiver.lowFrequency(), receiver.tuningAttempted(), receiver.tuningConfirmed(now), receiver.tuningSearching(now));
+    }
 #endif
 
     static uint32_t lastDisplay = 0;

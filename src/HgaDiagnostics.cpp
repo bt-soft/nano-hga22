@@ -6,6 +6,7 @@
 
 #ifdef __DEBUG__
 #include <Arduino.h>
+#include "HgaSampling.h"
 
 namespace HgaDiagnostics {
 
@@ -23,9 +24,13 @@ struct Diagnostics {
     uint16_t compensatedBytes;
     uint16_t earlyBytes;
     uint16_t overflows;
+    uint16_t queueFull;
+    uint16_t adcBusy;
+    uint16_t fullPhases[static_cast<uint8_t>(HgaSampling::Phase::COUNT)];
     uint16_t frames;
     uint8_t adcMin;
     uint8_t adcMax;
+    uint8_t queuePeak;
 #if HGA_AUTO_TUNE
     uint16_t lowFrequency;
 #endif
@@ -114,7 +119,16 @@ void acEnergy(uint32_t value) {
 /**
  * @brief Túlfutás esemény kezelése.
  */
-void overflow() { ++diagnostics.overflows; }
+void overflow(bool queueFull, bool adcBusy, HgaSampling::Phase fullPhase) {
+    ++diagnostics.overflows;
+    if (queueFull) {
+        ++diagnostics.queueFull;
+        ++diagnostics.fullPhases[static_cast<uint8_t>(fullPhase)];
+    }
+    if (adcBusy) {
+        ++diagnostics.adcBusy;
+    }
+}
 
 /**
  * @brief Dekódolt bit feldolgozása és a keretszámlálók frissítése.
@@ -172,6 +186,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
     if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
         diagnostics.durationMs = now - diagnosticsStartMs;
         diagnostics.carrier = carrier;
+        diagnostics.queuePeak = HgaSampling::takeQueuePeak();
 
 #if HGA_AUTO_TUNE
         diagnostics.lowFrequency = lowFrequency;
@@ -242,6 +257,32 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.println(diagnosticsReport.frames);
             break;
         case 7:
+            Serial.print(F("Mintapuffer: max="));
+            Serial.print(diagnosticsReport.queuePeak);
+            Serial.print(F(" tele="));
+            Serial.print(diagnosticsReport.queueFull);
+            Serial.print(F(" ADC-foglalt="));
+            Serial.println(diagnosticsReport.adcBusy);
+            break;
+        case 8:
+            Serial.print(F("Tele: minta="));
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::SAMPLES)]);
+            Serial.print(F(" SNR="));
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::SNR)]);
+            Serial.print(F(" statusz="));
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::STATUS)]);
+            Serial.print(F(" ido="));
+            Serial.println(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::TIME)]);
+            break;
+        case 9:
+            Serial.print(F("Tele: datum="));
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::DATE)]);
+            Serial.print(F(" naplo="));
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::DIAGNOSTICS)]);
+            Serial.print(F(" egyeb="));
+            Serial.println(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::OTHER)]);
+            break;
+        case 10:
             Serial.print(F("Dekóder: normál="));
             Serial.print(frameCountsReport.normal);
             Serial.print(F(", ford.="));
@@ -255,7 +296,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
 #endif
             break;
 #if HGA_AUTO_TUNE
-        case 8:
+        case 11:
             Serial.print(F("Goetzel hangolás: alsó="));
             Serial.print(diagnosticsReport.lowFrequency);
             Serial.print(F(" felső="));

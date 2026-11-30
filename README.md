@@ -143,7 +143,9 @@ interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmaz
 ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
 sávban mért jel/zavar arányának közelítése. A kijelző csak aktív `Carrier`
 jelnél mutat SNR-t; a közeli frekvenciájú zavar ettől még nem különíthető el
-a HGA22-jeltől.
+a HGA22-jeltől. Az SNR-sáv kirajzolása közben a program részletekben
+feldolgozza a várakozó ADC-mintákat, hogy csökkentse a puffer megtelésének
+esélyét.
 
 A Nano a Vcc-t induláskor, majd percenként méri az ATmega belső
 referenciájával. A mérés rövid időre leállítja a mintavételezést és
@@ -180,6 +182,34 @@ A Nano másodpercenként 8000-szer vesz mintát az A0 bemeneten, és a konverzi�
 eredményének felső 8 bitjét dolgozza fel. Egy minta tehát 0 és 255 közötti
 szám. Ez a szám a feldolgozott analóg jel pillanatnyi értékét jelzi, **nem**
 az antennán mérhető rádiófrekvenciás feszültséget.
+
+#### Miért kell a mintákat rajzolás közben is feldolgozni?
+
+A Timer2 ütemezi az ADC-t, az ADC-megszakítás pedig körpufferbe teszi a
+mintákat. A [HgaSampling::service](src/HgaSampling.cpp) nem indítja újra a
+mintavételezést: a már várakozó mintákat adja át a vevő feldolgozásának.
+Ezt a főciklus is hívja, de a kijelző rajzolása közben a főciklus nem tud
+visszatérni ide, miközben az ADC tovább tölti a puffert.
+
+A 256 bájtos körpufferben egy helyet a tele és az üres állapot
+megkülönböztetésére kell fenntartani, így legfeljebb 255 minta várakozhat.
+8 kHz-es mintavételnél ez üres pufferből is csak kb. 32 ms tartalék; ha már
+vannak benne minták, kevesebb. Ha megtelik, minták vesznek el: a program
+eldobja a függő mintákat, visszaállítja a dekódereket és érvényteleníti a
+Sync állapotot. Új érvényes időtávirat állítja vissza; a Carrier ettől még
+aktív maradhat.
+
+A kijelzőkönyvtár a sávok és karakterek rajzolásakor sok pixelt dolgoz fel.
+Egy hibakeresési napló 38 puffermegteléséből 33 az SNR kiszámítása vagy
+rajzolása közben történt. Ezért az SNR-sáv törlése és kitöltése kisebb
+darabokban történik, köztük mintafeldolgozással. A státusz-, idő- és
+dátumrajzolás közben is vannak ilyen hívások. Ezek együttműködési pontok,
+nem felesleges ismétlések: segítenek, hogy rajzolás közben ne gyűljön
+össze túl sok minta. A javítás után a felhasználói próba szerint jobb lett
+a vétel, de ez nem garantálja, hogy más terhelésnél nem lesz túlcsordulás.
+A `Mintapuffer:` és `Tele:` naplósorokkal továbbra is ellenőrizhető a
+működés; a `Tele:` a megtelés pillanatát jelöli, nem feltétlenül annak
+egyetlen kiváltó okát.
 
 ### 2. A két frekvencia összehasonlítása
 
@@ -490,12 +520,15 @@ projektben 115200 baudra van állítva.
 Minden mérési blokk `----` elválasztósorral kezdődik. A négy dekóder
 összesítése egy `Dekóder:` sorban jelenik meg; automatikus hangolás esetén
 utána külön `Goetzel hangolás:` sor következik.
+Az újabb firmware ezenkívül például `Mintapuffer: max=120 tele=0 ADC-foglalt=0`
+sort és két `Tele:` sort ír ki; az itt látható számok csak szemléltető példák.
 
 ### Konkrét vételi napló értelmezése
 
 Az alábbi részletek egy kb. 20 másodperces, megépített vevőn rögzített
 naplóból származnak. A három blokk nem egymás utáni: az első, a tizedik és
-az utolsó mérési időszakot mutatja.
+az utolsó mérési időszakot mutatja. A felvétel a `Mintapuffer:` sor
+bevezetése előtt készült, ezért ez a sor még nem szerepel benne.
 
 ```text
 ----
@@ -554,6 +587,19 @@ Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
   függő mintákat és visszaállítja a dekóderállapotokat, ezért az éppen
   folyamatban lévő távirat megszakadhat. Az **időtávirat** az elfogadott
   érvényes időtáviratok száma; ugyanazt több dekóder is elfogadhatja.
+- **Mintapuffer:** a `max` a sorban egyszerre várakozó minták legnagyobb
+  száma az időszakban, 255 férőhelyből. A `tele` azt számolja, hány
+  helyreállítás előtt telt meg a sor; az `ADC-foglalt` pedig azt, hány
+  helyreállítás előtt volt még folyamatban konverzió a következő ütemnél.
+  Egy helyreállítás előtt mindkét ok előfordulhat, és az azonos okból
+  ismétlődő mintavesztések összevonódnak: ezek nem mintadarabszámok.
+- **Tele:** a két sor a megtelt puffer miatti helyreállításokat osztja fel
+  az első telítődés pillanatában futó művelet szerint: `minta` a minták
+  feldolgozása, `SNR` az SNR kiszámítása vagy rajzolása, `statusz`, `ido`
+  és `datum` a kijelző adott része, `naplo` a diagnosztika, `egyeb` az
+  ezekbe nem sorolt kód. A kijelzőrajzolás közben végzett mintafeldolgozás
+  a `minta` kategóriába tartozik. A sorok összege a `tele` értéke; a
+  jelzett művelet nem feltétlenül önmagában okozta a felhalmozódást.
 - **Dekóder:** a sorban normál, fordított, kompenzált és korai sorrendben
   jelenik meg az egyes dekóderek által a készülék indulása óta elfogadott
   érvényes időtáviratok száma. A számlálók újraindításkor
