@@ -74,6 +74,12 @@ class HgaReceiver {
     bool hasSnrEstimate() const { return snrAvailable_; }
 
     /**
+     * @brief Ellenőrzi, hogy táviratok közötti folyamatos sípolás hallható-e.
+     * @return Igaz, ha legalább 80 ms-ig az alacsonyabb frekvencia dominált.
+     */
+    bool idleWhistlePresent() const { return idleWhistlePresent_; }
+
+    /**
      * @brief Visszaadja az alacsony frekvenciájú komponens frekvenciáját.
      * @return Az alacsony frekvenciájú komponens frekvenciája.
      */
@@ -212,6 +218,11 @@ class HgaReceiver {
     uint32_t snrSignalPower_ = 0;
     uint32_t snrNoisePower_ = 0;
     bool snrAvailable_ = false;
+
+    // Az alacsonyabb frekvenciájú, táviratok közötti sípolás felismerése.
+    uint8_t idleToneTicks_ = 0;
+    bool idleWhistlePresent_ = false;
+    static constexpr uint8_t IDLE_TONE_CONFIRM_TICKS = 8;
     
     // Stabil SNR érték (kevesebb frissítéshez)
     int8_t lastStableSnrDb_ = -20;

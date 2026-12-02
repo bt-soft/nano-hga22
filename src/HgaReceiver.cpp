@@ -241,7 +241,20 @@ void HgaReceiver::processSample(uint8_t sample) {
 
         // AC energia lekérdezése
         if (goertzel_.acEnergy(acEnergy)) {
-            updateSnr(low, high, acEnergy);
+            bool idleToneDetected = low > high && low >= 200 && static_cast<uint32_t>(low) * 5UL >= acEnergy * 40UL;
+            if (idleToneDetected) {
+                if (idleToneTicks_ < IDLE_TONE_CONFIRM_TICKS) {
+                    ++idleToneTicks_;
+                }
+                idleWhistlePresent_ = idleToneTicks_ >= IDLE_TONE_CONFIRM_TICKS;
+            } else {
+                idleToneTicks_ = 0;
+                idleWhistlePresent_ = false;
+            }
+
+            if (idleWhistlePresent_) {
+                updateSnr(low, high, acEnergy);
+            }
             receptionPresent_ = carrierDetector_.push(low, high, acEnergy);
 
 #ifdef __DEBUG__
@@ -268,6 +281,8 @@ void HgaReceiver::reset(bool invalidateSynchronization) {
     snrSignalPower_ = 0;
     snrNoisePower_ = 0;
     snrAvailable_ = false;
+    idleToneTicks_ = 0;
+    idleWhistlePresent_ = false;
     signalPresent_ = false;
     weakRun_ = 0;
     carrierDetector_.reset();

@@ -137,13 +137,21 @@ is továbbjár, így a kijelzett idő önmagában nem bizonyít friss szinkront.
 
 Az alsó `SNR`-érték becslés: a nagyobbik Goertzel-energiát a 40 mintás
 ablak váltakozó energiájára skálázza, majd a fennmaradó energiához
-hasonlítja. Az eredmény 160 ms-os exponenciális átlagolás után jelenik
-meg, -20 és +20 dB közé korlátozva. A fennmaradó energia a zaj mellett
+hasonlítja. A becslés csak akkor gyűjt új mintákat, ha legalább 80 ms-ig
+folyamatosan az alacsonyabb frekvencia dominál, vagyis a vevő a táviratok
+közötti sípolást érzékeli. Az SNR kiolvasása és kijelzőfrissítése is erre
+az időszakra korlátozódik; a kijelző a sípolás után az utolsó értéket tartja
+meg. A kijelző 50 ms-onként ellenőrzi a sípolás állapotát. Az exponenciális
+átlagolás mellett a kijelzett érték a frissítések között kiolvasott SNR-ek
+átlaga. A kijelzési periódus az `src/HgaDisplay.cpp` fájlban található
+`SNR_DISPLAY_UPDATE_INTERVAL_MS` konstanssal hangolható; alapértéke 1000 ms.
+Az eredmény -20 és +20 dB közé korlátozott.
+A fennmaradó energia a zaj mellett
 interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmazza,
 ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
-sávban mért jel/zavar arányának közelítése. A kijelző csak aktív `Carrier`
-jelnél mutat SNR-t; a közeli frekvenciájú zavar ettől még nem különíthető el
-a HGA22-jeltől. Az SNR-sáv kirajzolása közben a program részletekben
+sávban, a nyugalmi sípolás alatt mért jel/zavar arányának közelítése. A
+közeli frekvenciájú zavar ettől még nem különíthető el a HGA22-jeltől.
+Az SNR-sáv kirajzolása közben a program részletekben
 feldolgozza a várakozó ADC-mintákat, hogy csökkentse a puffer megtelésének
 esélyét.
 
@@ -438,6 +446,8 @@ További források:
 - [EFR táviratformátum és időszinkronizálás](https://k183.bake-neko.net/ji3bnb/pdf/teleswitch_document_004.pdf).
 - [IEC 60870-5-101 táviratszerkezet és FT1.2 keret](https://infosys.beckhoff.com/content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html).
   A keret hasonlósága nem jelenti a teljes IEC-szabvány megvalósítását.
+- [HGA22 modulációs spektrum megfigyelése](https://klubnl.pl/rsgb_lf_group-archives/cgi-bin/mesg.cgi?a=rsgb_lf_group&i=F0D5D60642534150BC5B5EF194055871%40White):
+  a nyugalmi vivőt 135,43 kHz-en, a távirat alatti kitérést 135,77 kHz-en írja le.
 
 Ezért három különböző állapotot érdemes megkülönböztetni:
 

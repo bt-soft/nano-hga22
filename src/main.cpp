@@ -56,7 +56,7 @@ void loop() {
 #endif
 
     static uint32_t lastDisplay = 0;
-    if (static_cast<uint32_t>(now - lastDisplay) >= 1000) {
+    if (static_cast<uint32_t>(now - lastDisplay) >= 50) {
         lastDisplay = now;
         HgaDisplay::draw(now, receiver, vccVolts, vccValid);
     }

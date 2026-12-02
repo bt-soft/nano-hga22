@@ -14,6 +14,8 @@
 
 // A kijelző objektuma és inicializálása, a 6, 7 és 4 lábakhoz csatlakoztatjuk.
 static Adafruit_PCD8544 lcd(6, 7, 4);
+// A kijelzett SNR hangolható frissítési periódusa.
+static constexpr uint32_t SNR_DISPLAY_UPDATE_INTERVAL_MS = 1000UL;
 
 /**
  * @brief Jobb oldali státusz szöveg kiírása a kijelzőre.
@@ -363,34 +365,46 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
         previousDate = shownTime;
     }
 
+    static int32_t snrSampleSum = 0;
+    static uint16_t snrSampleCount = 0;
+    static uint32_t snrAccumulatedMs = 0;
+    static uint32_t lastSnrSampleMs = 0;
+    static bool previousIdleWhistle = false;
     static int8_t previousSnrDb = -21;
     static bool previousSnrValid = false;
-    static uint32_t lastSnrUpdate = 0;
     HgaSampling::service(receiver);
-    bool snrValid = receiver.hasSnrEstimate() && receiver.carrierPresent();
-    int8_t snrDb;
-    {
-#ifdef __DEBUG__
-        HgaSampling::PhaseScope phase(HgaSampling::Phase::SNR);
-#endif
-        snrDb = snrValid ? receiver.snrDb() : -20;
+    bool idleWhistlePresent = receiver.idleWhistlePresent() && receiver.hasSnrEstimate();
+    if (idleWhistlePresent) {
+        if (previousIdleWhistle) {
+            snrAccumulatedMs += static_cast<uint32_t>(now - lastSnrSampleMs);
+        }
+        lastSnrSampleMs = now;
+        snrSampleSum += receiver.snrDb();
+        ++snrSampleCount;
     }
-    
-    // Az SNR értéket csak frissítjük, ha 250ms eltelt (kevesebb ingadozás)
-    bool shouldUpdateSnr = (now - lastSnrUpdate) >= 250;
-    
-    if (shouldUpdateSnr && (previousSnrValid != snrValid || (snrValid && previousSnrDb != snrDb))) {
-        drawSignalToNoise(snrValid, snrDb, receiver);
-        HgaSampling::service(receiver);
-        previousSnrDb = snrDb;
-        previousSnrValid = snrValid;
-        lastSnrUpdate = now;
+    previousIdleWhistle = idleWhistlePresent;
+
+    if (snrSampleCount > 0 && snrAccumulatedMs >= SNR_DISPLAY_UPDATE_INTERVAL_MS) {
+        int8_t averagedSnrDb = static_cast<int8_t>(snrSampleSum / snrSampleCount);
+        bool snrChanged = !previousSnrValid || previousSnrDb != averagedSnrDb;
+        if (snrChanged) {
+#ifdef __DEBUG__
+            HgaSampling::PhaseScope phase(HgaSampling::Phase::SNR);
+#endif
+            drawSignalToNoise(true, averagedSnrDb, receiver);
+            HgaSampling::service(receiver);
+            previousSnrDb = averagedSnrDb;
+            previousSnrValid = true;
+        }
+        snrSampleSum = 0;
+        snrSampleCount = 0;
+        snrAccumulatedMs = 0;
     }
 }
 
 void HgaDisplay::begin() {
     lcd.begin();
-    lcd.setContrast(65);
+    lcd.setContrast(60);
     lcd.setRotation(2);
     lcd.clearDisplay();
     lcd.setTextColor(BLACK);
