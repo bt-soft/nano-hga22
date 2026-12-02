@@ -311,6 +311,7 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
  * @param now A millis() aktuális értéke, ezredmásodpercben.
  */
 void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+
     HgaTime shownTime = receiver.time();
     bool showTime = receiver.hasTime();
     bool carrierPresent = receiver.carrierPresent();
@@ -321,6 +322,8 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     static bool previousCarrier = false;
     static bool previousSync = false;
     static int16_t previousVoltageHundredths = -2;
+
+    // Ellenőrizzük, hogy a státusz, szinkron vagy feszültség változott-e
     bool carrierChanged = !statusInitialized || previousCarrier != carrierPresent;
     bool syncChanged = !statusInitialized || previousSync != synced;
     bool voltageChanged = !statusInitialized || previousVoltageHundredths != voltageHundredths;
@@ -338,6 +341,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     static bool timeInitialized = false;
     static bool previousTimeValid = false;
     static HgaTime previousTime = {};
+    // Ellenőrizzük, hogy az idő érvényessége vagy az idő változott-e
     bool timeValidityChanged = !timeInitialized || previousTimeValid != showTime;
     bool hoursMinutesChanged = timeValidityChanged || (showTime && (previousTime.hour != shownTime.hour || previousTime.minute != shownTime.minute));
     bool secondsTensChanged = timeValidityChanged || (showTime && previousTime.second / 10 != shownTime.second / 10);
@@ -364,7 +368,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
         previousDateValid = showTime;
         previousDate = shownTime;
     }
-
+    // Ellenőrizzük, hogy a dátum érvényessége vagy a dátum változott-e
     static int32_t snrSampleSum = 0;
     static uint16_t snrSampleCount = 0;
     static uint32_t snrAccumulatedMs = 0;
@@ -384,6 +388,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     }
     previousIdleWhistle = idleWhistlePresent;
 
+    // Frissítjük az SNR kijelzést, ha szükséges
     if (snrSampleCount > 0 && snrAccumulatedMs >= SNR_DISPLAY_UPDATE_INTERVAL_MS) {
         int8_t averagedSnrDb = static_cast<int8_t>(snrSampleSum / snrSampleCount);
         bool snrChanged = !previousSnrValid || previousSnrDb != averagedSnrDb;
@@ -391,6 +396,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 #ifdef __DEBUG__
             HgaSampling::PhaseScope phase(HgaSampling::Phase::SNR);
 #endif
+            // Ha az SNR megváltozott, frissítjük a kijelzőt
             drawSignalToNoise(true, averagedSnrDb, receiver);
             HgaSampling::service(receiver);
             previousSnrDb = averagedSnrDb;
@@ -402,6 +408,9 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     }
 }
 
+/**
+ * @brief Inicializálja a kijelzőt.
+ */
 void HgaDisplay::begin() {
     lcd.begin();
     lcd.setContrast(60);
@@ -416,7 +425,8 @@ void HgaDisplay::begin() {
     lcd.setCursor(27, 29);
     lcd.print(F("receiver"));
     lcd.display();
-    delay(3000);
+
+    delay(3000); // Várunk a splash screen eltűntetésével
 
     lcd.clearDisplay();
     lcd.setFont();
