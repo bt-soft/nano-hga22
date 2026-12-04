@@ -20,7 +20,10 @@ class HgaFrameParser {
     /**
      * @brief Eldobja a részben összegyűjtött táviratot.
      */
-    void reset() { used_ = 0; }
+    void reset() {
+        used_ = 0;
+        discardRemaining_ = 0;
+    }
 
     /**
      * @brief Egy soros bájtot feldolgoz, és teljes keretnél ellenőrzi az időt.
@@ -33,11 +36,17 @@ class HgaFrameParser {
     bool push(uint8_t b, HgaTime &time, uint32_t now) {
 
         // Ha két másodpercig nem érkezett bájt, a részben összegyűjtött keretet eldobjuk.
-        if (used_ != 0 && static_cast<uint32_t>(now - lastByteMs_) >= 2000UL) {
+        if ((used_ != 0 || discardRemaining_ != 0) &&
+            static_cast<uint32_t>(now - lastByteMs_) >= 2000UL) {
             reset();
         }
 
         lastByteMs_ = now;
+        if (discardRemaining_ != 0) {
+            --discardRemaining_;
+            return false;
+        }
+
         if (used_ == 0) {
             // Várjuk a keret kezdő bájtját (0x68).
             if (b == 0x68) {
@@ -49,11 +58,26 @@ class HgaFrameParser {
         frame_[used_++] = b;
 
         // A következő bájt hozzáadása a kerethez.
-        if ((used_ == 2 && (b < 3 || b > 19)) || (used_ == 3 && b != frame_[1]) || (used_ == 4 && b != 0x68)) {
+        if (used_ == 2 && (b < 3 || b > 19)) {
             used_ = 0;
             if (b == 0x68) {
                 frame_[used_++] = b;
             }
+            return false;
+        }
+
+        if ((used_ == 3 && b != frame_[1]) || (used_ == 4 && b != 0x68)) {
+            used_ = 0;
+            if (b == 0x68) {
+                frame_[used_++] = b;
+            }
+            return false;
+        }
+
+        // A nem időkereteket a fejléc ellenőrzése után, tárolás nélkül átugorjuk.
+        if (used_ == 4 && frame_[1] != 10) {
+            discardRemaining_ = static_cast<uint8_t>(frame_[1] + 2);
+            used_ = 0;
             return false;
         }
 
@@ -118,7 +142,8 @@ class HgaFrameParser {
     }
 
   private:
-    uint8_t frame_[25] = {};  // A keret bájtjai
-    uint8_t used_ = 0;        // A keretben felhasznált bájtok száma
-    uint32_t lastByteMs_ = 0; // Az utolsó bájt időbélyege milliszekundumban
+    uint8_t frame_[16] = {};       // A 10 bájtos időkeret tárolására szolgáló tömb
+    uint8_t used_ = 0;             // A keretben felhasznált bájtok száma
+    uint8_t discardRemaining_ = 0; // Az átugrandó nem időkeret hátralévő bájtjai
+    uint32_t lastByteMs_ = 0;      // Az utolsó bájt időbélyege milliszekundumban
 };

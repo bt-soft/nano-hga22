@@ -17,6 +17,49 @@ static Adafruit_PCD8544 lcd(6, 7, 4);
 // A kijelzett SNR hangolható frissítési periódusa.
 static constexpr uint32_t SNR_DISPLAY_UPDATE_INTERVAL_MS = 1000UL;
 
+static void formatSnrText(char *text, bool valid, int8_t snrDb) {
+    if (!valid) {
+        text[0] = '-';
+        text[1] = '-';
+        text[2] = 'd';
+        text[3] = 'B';
+        text[4] = '\0';
+        return;
+    }
+
+    int16_t magnitude = snrDb;
+    *text++ = magnitude < 0 ? '-' : '+';
+    if (magnitude < 0) {
+        magnitude = -magnitude;
+    }
+    if (magnitude >= 10) {
+        *text++ = static_cast<char>('0' + magnitude / 10);
+    }
+    *text++ = static_cast<char>('0' + magnitude % 10);
+    *text++ = 'd';
+    *text++ = 'B';
+    *text = '\0';
+}
+
+static void formatVoltageText(char *text, uint16_t voltageHundredths) {
+    char reversedDigits[5];
+    uint8_t digitCount = 0;
+    uint16_t wholeVolts = voltageHundredths / 100;
+    do {
+        reversedDigits[digitCount++] = static_cast<char>('0' + wholeVolts % 10);
+        wholeVolts /= 10;
+    } while (wholeVolts != 0);
+
+    while (digitCount != 0) {
+        *text++ = reversedDigits[--digitCount];
+    }
+    *text++ = '.';
+    *text++ = static_cast<char>('0' + (voltageHundredths / 10) % 10);
+    *text++ = static_cast<char>('0' + voltageHundredths % 10);
+    *text++ = 'V';
+    *text = '\0';
+}
+
 /**
  * @brief Jobb oldali státusz szöveg kiírása a kijelzőre.
  *
@@ -123,11 +166,7 @@ static void drawSignalToNoise(bool valid, int8_t snrDb, HgaReceiver &receiver) {
     }
 
     char snrText[8];
-    if (valid) {
-        snprintf(snrText, sizeof(snrText), "%+ddB", static_cast<int>(snrDb));
-    } else {
-        snprintf(snrText, sizeof(snrText), "--dB");
-    }
+    formatSnrText(snrText, valid, snrDb);
 
     // Szöveg határainak meghatározása a jobb oldali igazításhoz.
     int16_t boundsX;
@@ -194,7 +233,7 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
         if (vccValid) {
             int16_t voltageHundredths = static_cast<int16_t>(vccVolts * 100.0f + 0.5f);
             char voltageText[8];
-            snprintf(voltageText, sizeof(voltageText), "%d.%02dV", voltageHundredths / 100, voltageHundredths % 100);
+            formatVoltageText(voltageText, static_cast<uint16_t>(voltageHundredths));
             printVoltage(voltageText);
         } else {
             printVoltage("ERR");
