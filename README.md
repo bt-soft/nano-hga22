@@ -97,13 +97,12 @@ L1/C1/C4 antenna-kör
 
 - **U1D erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
   neminvertáló bemenetére; R20 = 47 kΩ Vref-re előfeszít. Az U1D
-  visszacsatolásában R22 = 47 kΩ és R21 = 4,7 kΩ mellett a Q3 BF256B
-  is részt vesz: source-a Vref-en van, drainje C13 = 1 µF-on és
-  R19 = 820 Ω-on keresztül kapcsolódik a negatív bemenethez. A Q3
-  gate-je az R18 = 100 kΩ ellenálláson keresztül kapcsolódik az
-  R14 = R15 = 100 kΩ osztóhoz. Az AGC PWM nincs használatban: a firmware
-  jelenleg nem konfigurálja a D5-öt kimenetként. A tényleges erősítés a Q3
-  jellemzőitől is függ.
+  visszacsatolásában R22 = 47 kΩ és R21 = 47 kΩ található. A negatív
+  bemenetről C13 = 1 µF vezet a három kapcsolt ellenállásághoz:
+  R14 = 47 kΩ a D2-re, R15 = 22 kΩ a D3-ra, R18 = 10 kΩ a D8-ra.
+  A firmware próbaként mindhárom lábat alacsony szintű kimenetként
+  állítja be, így a maximális erősítést használja. Automatikus
+  erősítésszabályozás jelenleg nincs.
 
 - **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
   osztóval előállított, névleg tápfeszültség-felező referenciát;
@@ -276,7 +275,9 @@ megépített készüléken ellenőrizni kell a vételt és a mintatúlcsordulás
 
 A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE` értékét `0`-ra
 állítva és újrafordítva a rögzített 1900/2240 Hz-es működés áll vissza;
-alapértéke `1`.
+alapértéke `1`. A `HGA_AUTO_TUNE_SCORE_THRESHOLD` a normalizált
+csúcspontszám küszöbe, alapértéke `256`. Csökkentésével gyengébb hang is
+frekvenciajelöltté válhat; a dekóder energiaküszöbét ez nem változtatja.
 
 #### Vételi próba két Nanóval
 

@@ -65,10 +65,15 @@ ISR(ADC_vect) {
  */
 void HgaSampling::begin() {
 
-    // TODO: AGC PWM kiszedve
-    //  digitalWrite(5, LOW); // Az AGC PWM kimenete
-    //  pinMode(5, OUTPUT);   // Az AGC PWM kimenet beállítása
+    // Mindhárom AGC visszacsatolási ág bekapcsolása a maximális erősítéshez.
+    digitalWrite(2, LOW);
+    digitalWrite(3, LOW);
+    digitalWrite(8, LOW);
+    pinMode(2, OUTPUT);
+    pinMode(3, OUTPUT);
+    pinMode(8, OUTPUT);
 
+    // Timer1 konfigurálása a keverő jelhez.
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
     TCCR1B = 0;                      // Timer1 leállítása a konfigurálás előtt
     TCCR1A = _BV(COM1A0);            // OC1A összehasonlító kimenet beállítása

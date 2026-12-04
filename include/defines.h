@@ -6,12 +6,16 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-// #define __DEBUG__
+#define __DEBUG__
 #endif
 
 // A gyengébb jelhez (áthangolt  DCF-77 antennához)
 // kísérletileg beállított Goertzel-energiaküszöb a gyengébb jelhez.
-#define HGA_DECODER_ENERGY_THRESHOLD 100L
+#define HGA_DECODER_ENERGY_THRESHOLD 30L
+
+// Az automatikus hangoló normalizált csúcspontszámának küszöbe.
+// Kisebb értékkel gyengébb jel is frekvenciajelöltté válhat.
+#define HGA_AUTO_TUNE_SCORE_THRESHOLD 256UL
 
 // Automatikus Goertzel hangolás: A Nano-k órajelének eltérése miatt
 // a lekevert hangfrekvenciák eltérhetnek, ezért a Goertzel frekvenciák automatikusan hangolódnak.
