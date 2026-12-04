@@ -73,6 +73,18 @@ class HgaReceiver {
     uint8_t signalStrength() const;
 
     /**
+     * @brief Visszaadja az aktuális AGC-erősítési fokozatot.
+     * @return Az erősítési fokozat (0–7); kikapcsolt AGC-nél a rögzített maximum.
+     */
+    uint8_t agcGainIndex() const {
+#if HGA_AGC
+        return agc_.gainIndex();
+#else
+        return HgaAgc::MAX_GAIN_INDEX;
+#endif
+    }
+
+    /**
      * @brief Jel-zaj viszony becslése a lekevert jel energiája alapján.
      * @return A becsült SNR dB-ben, -20 és +20 dB közé korlátozva.
      */

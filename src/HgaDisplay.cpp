@@ -39,12 +39,12 @@ static void printVoltage(const char *text) {
  * @param carrierPresent Igaz, ha vivő érzékelhető.
  */
 static void drawCarrierIcon(bool carrierPresent) {
-    lcd.fillRect(0, 0, 28, 7, WHITE);
+    lcd.fillRect(0, 0, 16, 7, WHITE);
 
     // Antenna rajzolása a státuszsáv bal oldalán.
-    const uint8_t antennaX = 14;
+    const uint8_t antennaX = 9;
     lcd.drawFastVLine(antennaX, 3, 4, BLACK);
-    lcd.drawFastHLine(11, 6, 7, BLACK);
+    lcd.drawFastHLine(6, 6, 7, BLACK);
     lcd.drawPixel(antennaX, 2, BLACK);
 
     // Ha nincs vivőjel, akkor nem rajzoljuk ki a hullámokat az antenna körül.
@@ -53,30 +53,30 @@ static void drawCarrierIcon(bool carrierPresent) {
     }
 
     // Hullám az antenna körül, a bal oldalra
-    lcd.drawPixel(12, 2, BLACK);
-    lcd.drawPixel(11, 3, BLACK);
-    lcd.drawPixel(10, 4, BLACK);
-    lcd.drawPixel(11, 5, BLACK);
+    lcd.drawPixel(7, 2, BLACK);
+    lcd.drawPixel(6, 3, BLACK);
+    lcd.drawPixel(5, 4, BLACK);
+    lcd.drawPixel(6, 5, BLACK);
 
     // hullám az antenna körül, a jobb oldalra
-    lcd.drawPixel(16, 2, BLACK);
-    lcd.drawPixel(17, 3, BLACK);
-    lcd.drawPixel(18, 4, BLACK);
-    lcd.drawPixel(17, 5, BLACK);
+    lcd.drawPixel(11, 2, BLACK);
+    lcd.drawPixel(12, 3, BLACK);
+    lcd.drawPixel(13, 4, BLACK);
+    lcd.drawPixel(12, 5, BLACK);
 
     // hullám az antenna körül, a bal oldalra feljebb
-    lcd.drawPixel(10, 1, BLACK);
-    lcd.drawPixel(9, 2, BLACK);
-    lcd.drawPixel(8, 3, BLACK);
-    lcd.drawPixel(8, 4, BLACK);
-    lcd.drawPixel(9, 5, BLACK);
+    lcd.drawPixel(5, 1, BLACK);
+    lcd.drawPixel(4, 2, BLACK);
+    lcd.drawPixel(3, 3, BLACK);
+    lcd.drawPixel(3, 4, BLACK);
+    lcd.drawPixel(4, 5, BLACK);
 
     // hullám az antenna körül, a jobb oldalra feljebb
-    lcd.drawPixel(18, 1, BLACK);
-    lcd.drawPixel(19, 2, BLACK);
-    lcd.drawPixel(20, 3, BLACK);
-    lcd.drawPixel(20, 4, BLACK);
-    lcd.drawPixel(19, 5, BLACK);
+    lcd.drawPixel(13, 1, BLACK);
+    lcd.drawPixel(14, 2, BLACK);
+    lcd.drawPixel(15, 3, BLACK);
+    lcd.drawPixel(15, 4, BLACK);
+    lcd.drawPixel(14, 5, BLACK);
 }
 
 /**
@@ -148,9 +148,10 @@ static void drawSignalToNoise(bool valid, int8_t snrDb, HgaReceiver &receiver) {
  * @param synced Igaz, ha a szinkronizáció jelen van.
  * @param updateCarrier Újra kell rajzolni a vivőjelzést.
  * @param updateSync Újra kell rajzolni a szinkronjelzést.
+ * @param updateAgc Újra kell rajzolni az AGC-fokozatot.
  * @param updateVoltage Újra kell rajzolni a tápfeszültséget.
  */
-static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateVoltage, HgaReceiver &receiver, float vccVolts, bool vccValid) {
+static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, bool updateSync, bool updateAgc, bool updateVoltage, HgaReceiver &receiver, uint8_t agcGainIndex, float vccVolts, bool vccValid) {
 #ifdef __DEBUG__
     HgaSampling::PhaseScope phase(HgaSampling::Phase::STATUS);
 #endif
@@ -166,19 +167,29 @@ static void drawStatusBar(bool carrierPresent, bool synced, bool updateCarrier, 
 
     // Szinkronjelzés frissítése a kijelzőn
     if (updateSync) {
-        lcd.fillRect(32, 0, 18, 7, WHITE);
-        lcd.drawCircle(41, 3, 3, BLACK);
+        lcd.fillRect(47, 0, 18, 7, WHITE);
+        lcd.drawCircle(56, 3, 3, BLACK);
         if (synced) {
-            lcd.drawFastVLine(41, 1, 3, BLACK);
-            lcd.drawFastHLine(41, 3, 3, BLACK);
+            lcd.drawFastVLine(56, 1, 3, BLACK);
+            lcd.drawFastHLine(56, 3, 3, BLACK);
         }
         // Mintavételezés feldolgozása a szinkronjelzés rajzolása után
         HgaSampling::service(receiver);
     }
 
+    // AGC-erősítési fokozat frissítése a vivő- és szinkronjelzés között.
+    if (updateAgc) {
+        lcd.fillRect(28, 0, 12, 7, WHITE);
+        lcd.setTextColor(BLACK);
+        lcd.setCursor(30, 5);
+        lcd.print('G');
+        lcd.print(agcGainIndex);
+        HgaSampling::service(receiver);
+    }
+
     // Tápfeszültség frissítése a kijelzőn
     if (updateVoltage) {
-        lcd.fillRect(55, 0, 29, 7, WHITE);
+        lcd.fillRect(62, 0, 22, 7, WHITE);
         lcd.setTextColor(BLACK);
         if (vccValid) {
             int16_t voltageHundredths = static_cast<int16_t>(vccVolts * 100.0f + 0.5f);
@@ -316,25 +327,29 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     bool showTime = receiver.hasTime();
     bool carrierPresent = receiver.carrierPresent();
     bool synced = receiver.synced(now);
+    uint8_t agcGainIndex = receiver.agcGainIndex();
     int16_t voltageHundredths = vccValid ? static_cast<int16_t>(vccVolts * 100.0f + 0.5f) : -1;
 
     static bool statusInitialized = false;
     static bool previousCarrier = false;
     static bool previousSync = false;
+    static uint8_t previousAgcGainIndex = 0xFF;
     static int16_t previousVoltageHundredths = -2;
 
-    // Ellenőrizzük, hogy a státusz, szinkron vagy feszültség változott-e
+    // Ellenőrizzük, hogy a státusz, szinkron, AGC-fokozat vagy feszültség változott-e
     bool carrierChanged = !statusInitialized || previousCarrier != carrierPresent;
     bool syncChanged = !statusInitialized || previousSync != synced;
+    bool agcGainChanged = !statusInitialized || previousAgcGainIndex != agcGainIndex;
     bool voltageChanged = !statusInitialized || previousVoltageHundredths != voltageHundredths;
 
-    // Ha a státusz, szinkron vagy feszültség változott, frissítjük a státuszsávot
-    if (carrierChanged || syncChanged || voltageChanged) {
-        drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, receiver, vccVolts, vccValid);
+    // Változás esetén csak az érintett státuszsáv-területeket frissítjük
+    if (carrierChanged || syncChanged || agcGainChanged || voltageChanged) {
+        drawStatusBar(carrierPresent, synced, carrierChanged, syncChanged, agcGainChanged, voltageChanged, receiver, agcGainIndex, vccVolts, vccValid);
         HgaSampling::service(receiver);
         statusInitialized = true;
         previousCarrier = carrierPresent;
         previousSync = synced;
+        previousAgcGainIndex = agcGainIndex;
         previousVoltageHundredths = voltageHundredths;
     }
 
