@@ -14,24 +14,35 @@ class HgaAutoTuner {
     /**
      * @brief Konstruktor
      */
-    HgaAutoTuner() {
-        for (uint8_t i = 0; i < binCount; ++i) {
-            coefficients_[i] = HgaGoertzel::coefficient(minFrequency + i * frequencyStep);
-        }
-    }
+    HgaAutoTuner() {}
 
     uint16_t lowFrequency() const { return lowFrequency_; }
     bool attempted() const { return attempted_; }
     bool confirmed() const { return confirmed_; }
     bool searching(uint32_t now, bool haveTime, uint32_t lastFrameMs) const {
-        return !(haveTime && static_cast<uint32_t>(now - lastFrameMs) < 30000UL) && !(!haveTime && now < 12000UL) && !(attempted_ && static_cast<uint32_t>(now - lastAttemptMs_) < 15000UL);
+        return !calibrationLocked_ &&
+               !(haveTime && static_cast<uint32_t>(now - lastFrameMs) < 30000UL) &&
+               !(!haveTime && now < 12000UL) &&
+               !(attempted_ && static_cast<uint32_t>(now - lastAttemptMs_) < 15000UL);
+    }
+
+    void loadCalibration(uint16_t lowFrequency) {
+        lowFrequency_ = lowFrequency;
+        lastConfirmedFrequency_ = lowFrequency;
+        hasConfirmedFrequency_ = true;
+        confirmed_ = true;
+        calibrationLocked_ = true;
+        resetScan();
     }
 
     /**
      * @brief Megerősíti az aktuális hangolást
      */
     void confirm() {
+        lastConfirmedFrequency_ = lowFrequency_;
+        hasConfirmedFrequency_ = true;
         confirmed_ = true;
+        calibrationLocked_ = true;
         resetScan();
     }
 
@@ -41,9 +52,7 @@ class HgaAutoTuner {
     void resetScan() {
         tick_ = 0;
         index_ = 0;
-        bestScore_ = 0;
-        bestFrequency_ = 0;
-        previousFrequency_ = 0;
+        sweep_ = 0;
     }
 
     /**
@@ -56,67 +65,91 @@ class HgaAutoTuner {
      */
     bool push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime, uint32_t lastFrameMs) {
 
+        // A kipróbált pár csak akkor maradjon aktív, ha 30 másodpercen belül igazolódik.
+        if (!confirmed_ && attempted_ && lowFrequency_ != lastConfirmedFrequency_ &&
+            static_cast<uint32_t>(now - lastAttemptMs_) >= trialTimeoutMs) {
+            lowFrequency_ = lastConfirmedFrequency_;
+            confirmed_ = hasConfirmedFrequency_;
+            lastAttemptMs_ = now;
+            resetScan();
+            return true;
+        }
+
         // Ellenőrizzük, hogy az automatikus hangolás keresési állapotban van-e
         if (!searching(now, haveTime, lastFrameMs)) {
             return false;
         }
 
-        // Ellenőrizzük, hogy elég tick telt-e el a következő méréshez
+        // Ritkább pásztázással a mintavételi feldolgozásnak maradjon elég ideje.
         if (++tick_ < 33) {
             return false;
         }
         tick_ = 0;
 
+        // A bin pontszáma: a hang részaránya az ablak teljes váltakozó energiájában
+        uint16_t score = 0;
         uint32_t ac;
-        // Számoljuk az aktuális frekvencia energiáját és az AC komponenst
-        int32_t energy = goertzel.probe(coefficients_[index_]);
-
-        // Ellenőrizzük, hogy van-e AC energia és az energia elég nagy
-        if (goertzel.acEnergy(ac) && energy >= 200 && ac > 0) {
-            uint32_t score = static_cast<uint32_t>(energy) / ((ac >> 7) + 1U);
-            if (score > bestScore_) {
-                bestScore_ = score;
-                bestFrequency_ = minFrequency + index_ * frequencyStep;
-            }
+        if (coefficientIndex_ != index_) {
+            coefficientIndex_ = index_;
+            probeCoefficient_ = HgaGoertzel::coefficient(minFrequency + index_ * frequencyStep);
         }
+        int32_t energy = goertzel.probe(probeCoefficient_);
+        if (goertzel.acEnergy(ac) && energy >= 200 && ac > 0) {
+            uint32_t value = static_cast<uint32_t>(energy) / ((ac >> 7) + 1U);
+            score = value > 65535UL ? 65535 : static_cast<uint16_t>(value);
+        }
+
+        // A binenkénti minimumot tartjuk meg: csak a folyamatosan jelen lévő (nyugalmi) hang marad magas,
+        // a csak időnként megszólaló felső hang minimuma alacsony lesz.
+        if (sweep_ == 0 || score < minScore_[index_]) {
+            minScore_[index_] = score;
+        }
+
         // Ellenőrizzük, hogy az összes bin feldolgozása megtörtént-e
         if (++index_ < binCount) {
             return false;
         }
-
-        // Feldolgoztuk az összes bin-t, most meghatározzuk a csúcsot és frissítjük az állapotot
-        uint16_t peak = bestScore_ >= HGA_AUTO_TUNE_SCORE_THRESHOLD ? bestFrequency_ : 0;
         index_ = 0;
-        bestScore_ = 0;
-        bestFrequency_ = 0;
+        if (++sweep_ < sweepCount) {
+            return false;
+        }
+        sweep_ = 0;
 
-        // Ha nincs csúcs, nem tudunk továbblépni
-        if (peak == 0) {
-            previousFrequency_ = 0;
+        // A legstabilabb csúcs megkeresése
+        uint8_t peak = 0;
+        for (uint8_t i = 1; i < binCount; ++i) {
+            if (minScore_[i] > minScore_[peak]) {
+                peak = i;
+            }
+        }
+        if (minScore_[peak] < HGA_AUTO_TUNE_SCORE_THRESHOLD) {
             return false;
         }
 
-        // Ellenőrizzük, hogy az előző frekvencia érvényes-e és a csúcs túl messze van-e az előzőtől
-        if (previousFrequency_ == 0 || distance(peak, previousFrequency_) > 100) {
-            previousFrequency_ = peak;
-            return false;
+        // Parabolikus interpoláció a két szomszédos bin alapján (csak belső csúcsnál)
+        int16_t offset = 0;
+        if (peak > 0 && peak + 1 < binCount) {
+            int32_t left = minScore_[peak - 1];
+            int32_t center = minScore_[peak];
+            int32_t right = minScore_[peak + 1];
+            int32_t denominator = left - 2 * center + right;
+            if (denominator < 0) {
+                offset = static_cast<int16_t>(25 * (left - right) / denominator);
+                if (offset > 25) {
+                    offset = 25;
+                } else if (offset < -25) {
+                    offset = -25;
+                }
+            }
         }
 
-        uint16_t anchor = (peak + previousFrequency_) / 2;
-        previousFrequency_ = 0;
-        // Ellenőrizzük, hogy az új horgony túl közel van-e az előzőhöz
-        if (lastAnchor_ != 0 && distance(anchor, lastAnchor_) <= 100) {
-            tryIdleHigh_ = !tryIdleHigh_;
-        } else {
-            tryIdleHigh_ = false;
-        }
-        lastAnchor_ = anchor;
+        // A nyugalmi hang az alsó frekvencia, a felső hang ebből adódik (alsó + 340 Hz)
+        uint16_t newLow = minFrequency + peak * frequencyStep + offset;
         lastAttemptMs_ = now;
         attempted_ = true;
-        // Számoljuk ki az új alacsony frekvenciát az aktuális horgony alapján
-        uint16_t newLow = tryIdleHigh_ ? anchor - 340 : anchor;
-        // Ellenőrizzük, hogy az új alacsony frekvencia túl közel van-e a jelenlegihez
-        if (distance(newLow, lowFrequency_) <= 25) {
+
+        // Ha a hangolás alig változna, nem állítjuk újra a szűrőket
+        if (distance(newLow, lowFrequency_) <= 10) {
             return false;
         }
         lowFrequency_ = newLow;
@@ -136,16 +169,19 @@ class HgaAutoTuner {
     static const uint16_t minFrequency = 1200;
     static const uint16_t frequencyStep = 50;
     static const uint8_t binCount = 37;
-    int16_t coefficients_[binCount] = {};
-    uint32_t bestScore_ = 0;
+    static const uint8_t sweepCount = 4; // Ennyi teljes pásztázás minimumát vesszük
+    static const uint32_t trialTimeoutMs = 30000UL;
+    uint16_t minScore_[binCount] = {};
     uint32_t lastAttemptMs_ = 0;
-    uint16_t bestFrequency_ = 0;
-    uint16_t previousFrequency_ = 0;
-    uint16_t lastAnchor_ = 0;
+    int16_t probeCoefficient_ = 0;
     uint16_t lowFrequency_ = 1900;
+    uint16_t lastConfirmedFrequency_ = 1900;
     uint8_t tick_ = 0;
     uint8_t index_ = 0;
+    uint8_t coefficientIndex_ = 255;
+    uint8_t sweep_ = 0;
     bool attempted_ = false;
-    bool tryIdleHigh_ = false;
+    bool hasConfirmedFrequency_ = false;
     bool confirmed_ = false;
+    bool calibrationLocked_ = false;
 };

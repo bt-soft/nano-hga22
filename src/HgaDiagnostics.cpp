@@ -19,7 +19,6 @@ struct Diagnostics {
     uint16_t highDecisions;
     uint16_t weakWindows;
     uint16_t clippedSamples;
-    uint16_t normalBytes;
     uint16_t invertedBytes;
     uint16_t compensatedBytes;
     uint16_t earlyBytes;
@@ -28,6 +27,9 @@ struct Diagnostics {
     uint16_t adcBusy;
     uint16_t fullPhases[static_cast<uint8_t>(HgaSampling::Phase::COUNT)];
     uint16_t frames;
+    uint16_t agcChanges;
+    uint32_t agcEnergy;
+    uint8_t agcIndex;
     uint8_t adcMin;
     uint8_t adcMax;
     uint8_t queuePeak;
@@ -43,7 +45,6 @@ struct Diagnostics {
 };
 
 struct FrameCounts {
-    uint32_t normal;
     uint32_t inverted;
     uint32_t compensated;
     uint32_t early;
@@ -51,6 +52,8 @@ struct FrameCounts {
 
 static Diagnostics diagnostics = {};
 static Diagnostics diagnosticsReport = {};
+static uint8_t byteHistory[3][8] = {};
+static uint8_t byteHistoryCount[3] = {};
 static FrameCounts frameCounts = {};
 static FrameCounts frameCountsReport = {};
 static uint32_t diagnosticsStartMs = 0;
@@ -117,6 +120,20 @@ void acEnergy(uint32_t value) {
 }
 
 /**
+ * @brief Az AGC állapotának rögzítése.
+ * @param gainIndex Az aktuális erősítési fokozat.
+ * @param averageEnergy A simított AC-energia.
+ * @param changed Igaz, ha az erősítés most változott.
+ */
+void agc(uint8_t gainIndex, uint32_t averageEnergy, bool changed) {
+    diagnostics.agcIndex = gainIndex;
+    diagnostics.agcEnergy = averageEnergy;
+    if (changed) {
+        ++diagnostics.agcChanges;
+    }
+}
+
+/**
  * @brief Túlfutás esemény kezelése.
  */
 void overflow(bool queueFull, bool adcBusy, HgaSampling::Phase fullPhase) {
@@ -134,17 +151,14 @@ void overflow(bool queueFull, bool adcBusy, HgaSampling::Phase fullPhase) {
  * @brief Dekódolt bit feldolgozása és a keretszámlálók frissítése.
  * @param kind A dekóder típusa.
  * @param result A dekódolás eredménye.
+ * @param byteValue Az elfogadott bájt.
  */
-void decoded(HgaDecoderKind kind, HgaDecodeResult result) {
+void decoded(HgaDecoderKind kind, HgaDecodeResult result, uint8_t byteValue) {
     if (result == HgaDecodeResult::NONE)
         return;
 
+    uint8_t index = static_cast<uint8_t>(kind) - 1;
     switch (kind) {
-        case HgaDecoderKind::NORMAL:
-            ++diagnostics.normalBytes;
-            if (result == HgaDecodeResult::TIME)
-                ++frameCounts.normal;
-            break;
         case HgaDecoderKind::INVERTED:
             ++diagnostics.invertedBytes;
             if (result == HgaDecodeResult::TIME)
@@ -161,8 +175,29 @@ void decoded(HgaDecoderKind kind, HgaDecodeResult result) {
                 ++frameCounts.early;
             break;
     }
+    if (byteHistoryCount[index] < 8) {
+        byteHistory[index][byteHistoryCount[index]++] = byteValue;
+    } else {
+        for (uint8_t i = 1; i < 8; ++i) {
+            byteHistory[index][i - 1] = byteHistory[index][i];
+        }
+        byteHistory[index][7] = byteValue;
+    }
     if (result == HgaDecodeResult::TIME)
         ++diagnostics.frames;
+}
+
+static void printByteHistory(const uint8_t *bytes, uint8_t count) {
+    if (count == 0) {
+        Serial.print('-');
+        return;
+    }
+    for (uint8_t i = 0; i < count; ++i) {
+        if (bytes[i] < 0x10) {
+            Serial.print('0');
+        }
+        Serial.print(bytes[i], HEX);
+    }
 }
 
 /**
@@ -184,6 +219,10 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
 
     // Ha eltelt egy másodperc, frissítse a diagnosztikai információkat.
     if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
+        if (Serial.availableForWrite() < 63) {
+            return;
+        }
+
         diagnostics.durationMs = now - diagnosticsStartMs;
         diagnostics.carrier = carrier;
         diagnostics.queuePeak = HgaSampling::takeQueuePeak();
@@ -198,7 +237,23 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         frameCountsReport = frameCounts;
         diagnostics = {};
         diagnostics.adcMin = 255;
+        // Az AGC állapota a következő mérésig is érvényes marad.
+        diagnostics.agcIndex = diagnosticsReport.agcIndex;
+        diagnostics.agcEnergy = diagnosticsReport.agcEnergy;
         diagnosticsStartMs = now;
+
+        Serial.println(F("----"));
+        if (byteHistoryCount[0] != 0 || byteHistoryCount[1] != 0 ||
+            byteHistoryCount[2] != 0) {
+            Serial.print(F("RX I="));
+            printByteHistory(byteHistory[0], byteHistoryCount[0]);
+            Serial.print(F(" C="));
+            printByteHistory(byteHistory[1], byteHistoryCount[1]);
+            Serial.print(F(" E="));
+            printByteHistory(byteHistory[2], byteHistoryCount[2]);
+            Serial.println();
+        }
+        memset(byteHistoryCount, 0, sizeof(byteHistoryCount));
         diagnosticsLine = 1;
     }
 
@@ -210,7 +265,6 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
     // Kiírja a diagnosztikai információkat soronként.
     switch (diagnosticsLine++) {
         case 1:
-            Serial.println(F("----"));
             Serial.print(F("Mérés: ms="));
             Serial.print(diagnosticsReport.durationMs);
             Serial.print(F(" vivő="));
@@ -241,9 +295,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.println(diagnosticsReport.weakWindows);
             break;
         case 5:
-            Serial.print(F("Bájt: normál="));
-            Serial.print(diagnosticsReport.normalBytes);
-            Serial.print(F(" ford.="));
+            Serial.print(F("Bájt: ford.="));
             Serial.print(diagnosticsReport.invertedBytes);
             Serial.print(F(" komp.="));
             Serial.print(diagnosticsReport.compensatedBytes);
@@ -283,20 +335,23 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.println(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::OTHER)]);
             break;
         case 10:
-            Serial.print(F("Dekóder: normál="));
-            Serial.print(frameCountsReport.normal);
-            Serial.print(F(", ford.="));
+            Serial.print(F("Dekóder: ford.="));
             Serial.print(frameCountsReport.inverted);
             Serial.print(F(", komp.="));
             Serial.print(frameCountsReport.compensated);
             Serial.print(F(", korai="));
             Serial.println(frameCountsReport.early);
-#if !HGA_AUTO_TUNE
-            diagnosticsLine = 0;
-#endif
             break;
-#if HGA_AUTO_TUNE
         case 11:
+            Serial.print(F("AGC: fokozat="));
+            Serial.print(diagnosticsReport.agcIndex);
+            Serial.print(F(" hang="));
+            Serial.print(diagnosticsReport.agcEnergy);
+            Serial.print(F(" valtas="));
+            Serial.println(diagnosticsReport.agcChanges);
+            break;
+        case 12:
+#if HGA_AUTO_TUNE
             Serial.print(F("Goetzel hangolás: alsó="));
             Serial.print(diagnosticsReport.lowFrequency);
             Serial.print(F(" felső="));
@@ -309,9 +364,9 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             } else {
                 Serial.println(diagnosticsReport.tuningAttempted ? F("próba") : F("alap"));
             }
+#endif
             diagnosticsLine = 0;
             break;
-#endif
     }
 }
 } // namespace HgaDiagnostics

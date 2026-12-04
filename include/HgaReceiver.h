@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include "HgaAgc.h"
 #include "HgaCarrierDetector.h"
 #include "HgaDecoder.h"
 #include "HgaGoertzel.h"
@@ -20,6 +21,16 @@ class HgaReceiver {
 
   public:
     /**
+     * @brief Betölti az EEPROM-ban tárolt hangolási kalibrációt, ha érvényes.
+     */
+    void begin();
+
+    /**
+     * @brief A sikeres időtávirat után függő EEPROM-mentést végez.
+     */
+    void servicePendingCalibrationSave();
+
+    /**
      * @brief Feldolgoz egy mintát a vevő számára.
      * @param sample A feldolgozandó minta.
      */
@@ -29,7 +40,7 @@ class HgaReceiver {
      * @brief Visszaállítja a vevőt az alapállapotba.
      * @param invalidateSynchronization Igaz, ha a szinkronizációt is érvényteleníteni kell.
      */
-    void reset(bool invalidateSynchronization = true);
+    void reset(bool invalidateSynchronization = true, bool resetTuningScan = true);
 
     /**
      * @brief Előre lépteti a vevő belső óráját.
@@ -156,6 +167,21 @@ class HgaReceiver {
     void updateSnr(int32_t low, int32_t high, uint32_t acEnergy);
 
     /**
+     * @brief Frissíti az alsó és a felső hang csúcsenergiáját az adaptív döntéshez.
+     * @param low Az alacsony frekvenciájú komponens energiája.
+     * @param high A magas frekvenciájú komponens energiája.
+     */
+    void updateReferences(int32_t low, int32_t high);
+
+    /**
+     * @brief Adaptív döntés: a két hang energiáját a saját csúcsszintjéhez viszonyítja.
+     * @param low Az alacsony frekvenciájú komponens energiája.
+     * @param high A magas frekvenciájú komponens energiája.
+     * @return Igaz, ha a felső hang relatíve erősebb.
+     */
+    bool adaptiveDecision(int32_t low, int32_t high) const;
+
+    /**
      * @brief A dekóder táplálása a vevő számára.
      *
      * @param decoder A dekódoló példánya.
@@ -175,8 +201,7 @@ class HgaReceiver {
     /**
      * @brief A vevő EFR időjel dekódolói.
      */
-    // normál és fordított: eltérően rendeli a 0 és 1 értéket a két frekvenciához;
-    HgaDecoder normal_{HgaDecoderKind::NORMAL};
+    // A fordított dekóder eltérően rendeli a 0 és 1 értéket a két frekvenciához.
     HgaDecoder inverted_{HgaDecoderKind::INVERTED};
     // kompenzált: figyelembe próbálja venni, ha az egyik frekvencia gyengébb;
     HgaDecoder compensated_{HgaDecoderKind::COMPENSATED};
@@ -188,10 +213,16 @@ class HgaReceiver {
 
 #if HGA_AUTO_TUNE
     HgaAutoTuner autoTuner_;
+    bool calibrationSavePending_ = false;
 #endif
 
     // Hordozójel detektor
     HgaCarrierDetector carrierDetector_;
+
+#if HGA_AGC
+    // Lépcsős automatikus erősítésszabályozás
+    HgaAgc agc_;
+#endif
 
     // Utolsó jel időbélyege
     uint32_t lastSignalMs_ = 0;
@@ -246,4 +277,12 @@ class HgaReceiver {
 
     // Utolsó kompenzált döntés
     bool lastCompensatedDecision_ = false;
+
+    // Az alsó és a felső hang lassan csökkenő csúcsenergiája az adaptív döntéshez
+    uint32_t lowReference_ = 0;
+    uint32_t highReference_ = 0;
+    uint8_t referenceTick_ = 0;
+
+    // Utolsó adaptív döntés
+    bool lastAdaptiveDecision_ = false;
 };

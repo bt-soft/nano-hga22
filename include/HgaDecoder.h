@@ -9,9 +9,9 @@
 
 /**
  * @brief A párhuzamos dekóderek azonosítói.
- * @note A NORMAL a normál dekódert, az INVERTED a fordított bitrendű dekódert, a COMPENSATED a kompenzált dekódert, az EARLY az előzetes mintavételezést jelöli.
+ * @note Az INVERTED a fordított bitrendű dekódert, a COMPENSATED a kompenzált dekódert, az EARLY az előzetes mintavételezést jelöli.
  */
-enum class HgaDecoderKind : uint8_t { NORMAL, INVERTED, COMPENSATED, EARLY };
+enum class HgaDecoderKind : uint8_t { INVERTED = 1, COMPENSATED = 2, EARLY = 3 };
 
 /**
  * @brief Egy bitdöntés feldolgozásának eredménye.
@@ -47,10 +47,10 @@ class HgaDecoder {
      * @param bit A feldolgozandó bit.
      * @param time A jelenlegi időpont.
      * @param now A rendszeridő.
+     * @param byteValue Az elfogadott bájt; csak bájt vagy idő eredmény esetén érvényes.
      * @return A feldolgozás eredménye.
      */
-    HgaDecodeResult push(bool bit, HgaTime &time, uint32_t now) {
-        uint8_t byteValue;
+    HgaDecodeResult push(bool bit, HgaTime &time, uint32_t now, uint8_t &byteValue) {
         if (!serial_.push(bit, byteValue))
             return HgaDecodeResult::NONE;
         return parser_.push(byteValue, time, now) ? HgaDecodeResult::TIME : HgaDecodeResult::BYTE;

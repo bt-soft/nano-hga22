@@ -6,7 +6,7 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-#define __DEBUG__
+// #define __DEBUG__
 #endif
 
 // A gyengébb jelhez (áthangolt  DCF-77 antennához)
@@ -17,22 +17,33 @@
 // Kisebb értékkel gyengébb jel is frekvenciajelöltté válhat.
 #define HGA_AUTO_TUNE_SCORE_THRESHOLD 256UL
 
-// Automatikus Goertzel hangolás: A Nano-k órajelének eltérése miatt
-// a lekevert hangfrekvenciák eltérhetnek, ezért a Goertzel frekvenciák automatikusan hangolódnak.
-// Az eredeti Nano már 1900/2240 Hz-en vett időtáviratot.
-// A másiknál a firmware 2100/2440 Hz-re hangolt, és utána vett időtáviratot.
-//
-// Ez azt jelenti, hogy a két Nano valós órajele kismértékben eltérhet a névleges 16 MHz-től, és egymástól is.
-// A firmware ezt az órajelet 120-szal osztva állítja elő a keverőjelet:
-//         16 000 000 Hz / 120 ≈ 133 33.333 333 Hz
-// Ha pl. az órajel 16 024 000 Hz lenne, a keverőjel kb. 133 533 Hz lenne — azaz 200 Hz-cel magasabb.
-// A 24 000 Hz a 16 MHz-hez képest 0,15%, másképp 1500 ppm.
-// A ppm azt jelenti, hogy „milliomodrész”: egymillióból 1500 rész.
+// Automatikus Goertzel-hangolás: az egyes Nano-példányok és az analóg alkatrészek
+// eltérései miatt a használható frekvenciapár készülékenként eltérhet. A hangolást
+// csak egy érvényes időtávirat igazolja; az igazolt alsó frekvencia EEPROM-ba kerül.
 //
 // A HGA_AUTO_TUNE 0 esetén a rögzített 1900/2240 Hz marad.
 #ifndef HGA_AUTO_TUNE
 #define HGA_AUTO_TUNE 1
 #endif
+
+// 1 esetén az indulás figyelmen kívül hagyja az EEPROM-hangolást, és új keresést indít.
+// Új érvényes távirat után az új frekvenciát elmenti; utána állítsd vissza 0-ra.
+#ifndef HGA_TUNER_FORCE_SEARCH
+#define HGA_TUNER_FORCE_SEARCH 0
+#endif
+
+// Lépcsős automatikus erősítésszabályozás (AGC) az U1D fokozaton.
+// 0 esetén a maximális erősítés marad.
+#ifndef HGA_AGC
+#define HGA_AGC 1
+#endif
+
+// Az AGC célhang-teljesítményének határai (a 40 mintás ablak négyzetösszegének egységében,
+// a hang amplitúdója = sqrt(2 * érték / 40) ADC-lépés). Az alsó határ alatt nő, a felső fölött csökken az erősítés.
+// 8000 ≈ 20, 16000 ≈ 28 lépés amplitúdó. Ez a sáv a tesztelt jelnél enged visszaszabályozást,
+// de a korábbi beállításnál nagyobb erősítést tart meg; az ADC-levágást külön gyors védelem kezeli.
+#define HGA_AGC_LOW_ENERGY 8000L
+#define HGA_AGC_HIGH_ENERGY 16000L
 
 // A Nano/ATmega328Psoros port sebessége.
 #define HGA_SERIAL_BAUD 115200UL

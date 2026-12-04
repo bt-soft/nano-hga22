@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <util/atomic.h>
 
+#include "HgaAgc.h"
 #include "HgaDiagnostics.h"
 #include "HgaReceiver.h"
 #include "HgaSampling.h"
@@ -66,12 +67,7 @@ ISR(ADC_vect) {
 void HgaSampling::begin() {
 
     // Mindhárom AGC visszacsatolási ág bekapcsolása a maximális erősítéshez.
-    digitalWrite(2, LOW);
-    digitalWrite(3, LOW);
-    digitalWrite(8, LOW);
-    pinMode(2, OUTPUT);
-    pinMode(3, OUTPUT);
-    pinMode(8, OUTPUT);
+    HgaAgc::applyGain(HgaAgc::MAX_GAIN_INDEX);
 
     // Timer1 konfigurálása a keverő jelhez.
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
@@ -118,7 +114,7 @@ void HgaSampling::service(HgaReceiver &receiver) {
 #else
         (void)overflow;
 #endif
-        receiver.reset();
+        receiver.reset(true, false);
     }
     uint8_t pendingEnd = adcWrite;
     while (adcRead != pendingEnd) {

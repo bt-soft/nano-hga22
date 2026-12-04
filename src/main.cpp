@@ -26,6 +26,7 @@ void setup() {
 #ifdef __DEBUG__
     Serial.begin(HGA_SERIAL_BAUD);
 #endif
+    receiver.begin();
     HgaSampling::begin();
     HgaDisplay::begin();
 #ifdef __DEBUG__
@@ -60,4 +61,6 @@ void loop() {
         lastDisplay = now;
         HgaDisplay::draw(now, receiver, vccVolts, vccValid);
     }
+
+    receiver.servicePendingCalibrationSave();
 }

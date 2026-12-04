@@ -98,11 +98,44 @@ L1/C1/C4 antenna-kör
 - **U1D erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
   neminvertáló bemenetére; R20 = 47 kΩ Vref-re előfeszít. Az U1D
   visszacsatolásában R22 = 47 kΩ és R21 = 47 kΩ található. A negatív
-  bemenetről C13 = 1 µF vezet a három kapcsolt ellenállásághoz:
+  bemenetről C13 = 100 nF vezet a három kapcsolt ellenállásághoz:
   R14 = 47 kΩ a D2-re, R15 = 22 kΩ a D3-ra, R18 = 10 kΩ a D8-ra.
-  A firmware próbaként mindhárom lábat alacsony szintű kimenetként
-  állítja be, így a maximális erősítést használja. Automatikus
-  erősítésszabályozás jelenleg nincs.
+  Egy ág OUTPUT LOW állásban a földre kapcsol (nagyobb erősítés),
+  INPUT állásban lekapcsol; a lábat a firmware soha nem hajtja HIGH-ra.
+
+  **Lépcsős AGC** ([HgaAgc.h](include/HgaAgc.h)): a három ág nyolc
+  fokozatot ad (0 = egységnyi erősítés, 7 = mindhárom ág bekapcsolva).
+  A fokozat bitjei: 0 = D2, 1 = D3, 2 = D8. Ha Rf = R22 = 47 kΩ, az
+  erősítés `1 + Rf/Rg`: 1,0 / 2,0 / 3,1 / 4,1 / 5,7 / 6,7 / 7,8 / 8,8×
+  (0–18,9 dB); ha a visszacsatolás R21 + R22 = 94 kΩ, a tartomány
+  nagyobb. A szabályozás a lehető legkisebb erősítésre törekszik:
+  a célhang teljesítménye (`HGA_AGC_LOW_ENERGY` / `HGA_AGC_HIGH_ENERGY`,
+  a `defines.h`-ban) alapján az alsó határ alatt kb. 2 s után növeli,
+  a felső fölött kb. 0,6 s után csökkenti az erősítést. A célhang az
+  alsó és a felső FSK-frekvencia közül az erősebb, nem a teljes váltakozó
+  energia: a mérések szerint a zajszint nagyrészt nem függ az U1D
+  erősítésétől, ezért a teljes energia nem követte a jelet. Jel nélkül
+  az erősítés ezért felmegy, hogy a gyenge jelet is megtalálja.
+  Ha egy 10 ms-os időközben legalább két ADC-minta ≤ 3 vagy
+  ≥ 252, azonnal csökkent. Váltás után 240 ms várakozás
+  és a Goertzel-ablak eldobása következik. A firmware a maximális
+  erősítésről indul. A `HGA_AGC` értékét `0`-ra állítva az AGC kikapcsol,
+  és a maximális erősítés marad. A soros napló `AGC:` sora a fokozatot,
+  a simított célhang-teljesítményt (`hang`) és a váltások számát mutatja. A
+  célértékek a tesztelt készüléken mért jelszintből indultak; a jelenlegi
+  8000/16000-es sáv az első érvényes időtáviratig az energia alapján
+  szabályoz. Érvényes távirat után a vezérlő fokozatonként csökkentést
+  próbál, és két külön elfogadott időtávirattal igazolja az új fokozatot.
+  Ha 30 másodpercig nincs ilyen igazolás, visszaáll az utolsó igazolt
+  fokozatra, majd 5 perc múlva próbálkozik újra. Igazolt vételnél a
+  túl alacsony energiaszint önmagában nem növeli az erősítést; ha 30
+  másodpercig nem érkezik érvényes távirat, az AGC fokozatosan növeli azt.
+  Az ADC-levágásra adott gyors védelem ettől függetlenül mindig csökkenthet.
+  Minden indításkor a maximális fokozatról kezdi a keresést; a megtalált AGC
+  fokozatot nem menti EEPROM-ba. Így nincs rögzített 5-ös alsó korlát: a
+  használható fokozatot az érvényes táviratok alapján keresi. Ha 0.
+  fokozatban is túlvezérlés van, az előző fokozatok (U1B, U1A, keverő)
+  hibásak; ezt az AGC nem tudja kezelni.
 
 - **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
   osztóval előállított, névleg tápfeszültség-felező referenciát;
@@ -226,10 +259,10 @@ mennyire erős az egyik, illetve a másik keresett összetevő. A két eredmény
 relatív energiaérték; nem voltban vagy decibelben megadott, kalibrált
 jelszint.
 
-A szűrők a korábbi vételi próbák alapján **1900 Hz** és **2240 Hz**
-célfrekvenciával indulnak. Ezek szoftveres értékek, nem a rajzból következő,
-igazolt IF-ek. A kísérleti automatikus hangolás a két frekvenciát szükség
-esetén együtt eltolja, a névleges 340 Hz-es különbséget megtartva.
+A szűrők alapértéke **1900 Hz** és **2240 Hz**; a felső frekvencia az alsó
+plusz 340 Hz. Ezek szoftveres értékek, nem a rajzból következő, igazolt IF-ek.
+Az automatikus hangolás a két frekvenciát együtt tolja el, és az adott Nano
+számára érvényes párt az első sikeres vétel után megjegyzi.
 
 Mindkét szűrő egyszerre az utolsó **40 mintát**, vagyis 5 ms-nyi jelet
 vizsgál. Az ablak 10 mintánként, azaz **1,25 ms-onként** lép tovább, ezért
@@ -249,22 +282,52 @@ Az automatikus hangolás a megépített vevő A0 bemenetének mintáiból keresi
 az adott hardveren használható FSK-frekvenciapár jelöltjét. Így a
 Nano-példányok közötti eltérést műszeres hangolás nélkül is megpróbálja
 kezelni. Nem a Nano órajelét vagy a D9 keverőjelét állítja át, hanem a
-szoftveres Goertzel-szűrők célfrekvenciáit módosítja. Újraindításkor
-ismét az alapértelmezett párral indul.
+szoftveres Goertzel-szűrők célfrekvenciáit módosítja. Érvényes EEPROM-mentés
+esetén újraindításkor a mentett párt használja; mentés hiányában az
+alapértelmezett párral indul.
 
-Az automata elsőként a bevált 1900/2240 Hz-es párral próbál venni. Ha
+Új vagy érvénytelen EEPROM-mentésnél az automata elsőként a bevált
+1900/2240 Hz-es párral próbál venni. Ha
 indulás után 12 másodpercig, vagy az utolsó érvényes időtávirat óta
-30 másodpercig nincs új érvényes időtávirat, ritkán végzett kiegészítő
-Goertzel-mérésekkel 1200–3000 Hz között 50 Hz-es lépésekkel erős, tartós
-hangot keres. A két, egyenként kb. 1,5 másodperces pásztázás maximumának
-közel kell lennie egymáshoz. A keresés közben a dekódolás folytatódik.
+30 másodpercig nincs új érvényes időtávirat, kiegészítő Goertzel-mérésekkel
+1200–3000 Hz között 50 Hz-es lépésekkel a nyugalmi (folyamatosan szóló)
+hangot keresi. Egy pásztázás kb. 1,5 másodperc; négy pásztázás binenkénti
+**minimumát** vesszük, így csak a végig jelen lévő
+nyugalmi hang marad magas, a csak távirat közben megszólaló felső hang nem.
+A legnagyobb minimumú bin csúcsát a két szomszédos bin alapján parabolikus
+interpolációval finomítja (kb. ±25 Hz). A keresés közben a dekódolás
+folytatódik.
 
-A talált hang először az alsó frekvencia jelöltje; a másik 340 Hz-cel
-magasabb. Ha legalább 15 másodpercig nincs érvényes időtávirat, a keresés
-ismétlődik, és hasonló csúcs esetén a fordított lehetőséget is kipróbálja
-(a talált hang a felső). Átálláskor a részleges táviratot eldobja. A
-keresést és az átállásig eltelt időt mintavesztés vagy más megszakítás
-megnövelheti.
+A talált hang az alsó frekvencia; a felső ebből adódik: alsó + 340 Hz. Ha
+az új frekvenciapárral 30 másodpercig nem érkezik érvényes időtávirat,
+a vevő visszaáll az utolsó igazolt párra (ilyen még nem volt: az induló
+1900/2240 Hz-re), és később újra próbálkozhat. Átálláskor a részleges
+táviratot eldobja. A keresést és az átállásig eltelt időt mintavesztés vagy
+más megszakítás megnövelheti.
+
+Az igazolás feltétele egy helyes ellenőrzőösszegű és érvényes dátumú
+időtávirat. Ekkor a firmware az alsó frekvenciát EEPROM-ba menti; a felső
+frekvenciát továbbra is az alsóból és a 340 Hz-es eltérésből számítja. A
+rekord aláírást, verziót és ellenőrző bájtot is tartalmaz. Csak az első
+igazoláskor, illetve tényleges frekvenciaváltozáskor ír, nem minden
+bekapcsoláskor vagy táviratnál.
+
+Érvényes EEPROM-rekord esetén induláskor a mentett pár töltődik be, és az
+automatikus keresés zárolva marad. A firmware nem hangolja újra a készüléket
+csupán azért, mert átmenetileg nem vesz időtáviratot: az elvesző vétel ilyenkor
+nem írja felül a korábban igazolt készülékspecifikus beállítást. Üres, hibás
+vagy más verziójú rekord esetén az alapértelmezett párral indul, majd a fent
+leírt keresés és igazolás következik. Ez abból indul ki, hogy a keverőjelet és
+a mintavételezést ugyanaz a Nano-órajel vezérli, ezért a már igazolt pár
+relatív hangolása az adott készüléken tartós. Órajel- és alkatrészváltozás,
+illetve hardvercsere esetén újrakalibrálásra lehet szükség.
+
+Kézi újrakalibráláshoz a [defines.h](include/defines.h) fájlban ideiglenesen
+állítsd `HGA_TUNER_FORCE_SEARCH` értékét `1`-re, fordítsd és töltsd fel a
+firmware-t, majd várj egy érvényes időtáviratra. Az új igazolt pár felülírja
+az EEPROM-rekordot. Ezután állítsd vissza az értéket `0`-ra és töltsd fel
+ismét a firmware-t; a következő indulástól az elmentett párt használja
+keresés nélkül.
 
 Csak egy helyes ellenőrzőösszegű és érvényes dátumú időtávirat igazolja a
 kipróbált beállítást. Egy hangos zavarójel is válhat jelöltté; az automata
@@ -275,9 +338,10 @@ megépített készüléken ellenőrizni kell a vételt és a mintatúlcsordulás
 
 A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE` értékét `0`-ra
 állítva és újrafordítva a rögzített 1900/2240 Hz-es működés áll vissza;
-alapértéke `1`. A `HGA_AUTO_TUNE_SCORE_THRESHOLD` a normalizált
-csúcspontszám küszöbe, alapértéke `256`. Csökkentésével gyengébb hang is
-frekvenciajelöltté válhat; a dekóder energiaküszöbét ez nem változtatja.
+alapértéke `1`. A `HGA_TUNER_FORCE_SEARCH` alapértéke `0`. A
+`HGA_AUTO_TUNE_SCORE_THRESHOLD` a normalizált csúcspontszám küszöbe,
+alapértéke `256`. Csökkentésével gyengébb hang is frekvenciajelöltté válhat;
+a dekóder energiaküszöbét ez nem változtatja.
 
 #### Vételi próba két Nanóval
 
@@ -375,9 +439,19 @@ még nem következik, melyiket kell logikai 1-nek tekinteni.
 
 #### Kompenzált
 
-Ez is fordított polaritással adja tovább a bitet, de már nem egyenlő
-súlyokkal hasonlítja össze az energiákat. A felsőt az alsó körülbelül
-kétharmadához viszonyítja:
+Ez is fordított polaritással adja tovább a bitet, de **adaptívan** súlyozza
+az energiákat: a vevő a két hang lassan csökkenő csúcsszintjét követi (az alsót
+az üresjárati sípolásból, a felsőt a táviratokból, kb. 40 s felejtési idővel),
+és mindkét hangot a saját csúcsához viszonyítja:
+
+```text
+felső / felső_csúcs > alsó / alsó_csúcs
+```
+
+Amíg valamelyik csúcs nem ismert (indulás, erősítésváltás után), a korábbi
+rögzített szabályt használja. Erősítésváltáskor a csúcsok nullázódnak.
+
+A **korai** dekóder továbbra is a rögzített szabályt használja:
 
 ```text
 felső > alsó - alsó / 3
@@ -593,6 +667,10 @@ Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
 - **Bájt:** az egyes dekóderek által paritással és stopbittel elfogadott
   bájtok száma; a „ford.” a fordított, a „komp.” a kompenzált dekódert jelöli.
   Ezek a bájtok még nem feltétlenül alkotnak érvényes táviratot.
+- **RX:** ha az adott másodpercben valamelyik dekóder bájtot fogadott el,
+  dekóderenként az utolsó legfeljebb 8 bájt hexadecimális értéke jelenik meg
+  (`I` fordított, `C` kompenzált, `E` korai). Ez segít
+  megkülönböztetni a hibás soros bitfolyamot az érvénytelen kerettől.
 - **Túlcsordulás:** a főciklus által észlelt mintavesztési események száma;
   nem az elveszett minták darabszáma. Túlcsorduláskor a program eldobja a
   függő mintákat és visszaállítja a dekóderállapotokat, ezért az éppen
@@ -611,7 +689,7 @@ Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
   ezekbe nem sorolt kód. A kijelzőrajzolás közben végzett mintafeldolgozás
   a `minta` kategóriába tartozik. A sorok összege a `tele` értéke; a
   jelzett művelet nem feltétlenül önmagában okozta a felhalmozódást.
-- **Dekóder:** a sorban normál, fordított, kompenzált és korai sorrendben
+- **Dekóder:** a sorban fordított, kompenzált és korai sorrendben
   jelenik meg az egyes dekóderek által a készülék indulása óta elfogadott
   érvényes időtáviratok száma. A számlálók újraindításkor
   nullázódnak. Ha egy számláló nem nő, az adott idő alatt nem volt sikeres
@@ -644,9 +722,7 @@ Goetzel hangolás: alsó=1900 felső=2240 Hz mód=igazolt
    `1`-en maradnak: ez azt jelenti, hogy nem érkezett újabb elfogadott
    időtávirat, nem azt, hogy a korábbit elvesztette a készülék.
 5. **Az utolsó blokkban** újra mindkét frekvencia szerepel, és a három
-   sikeres dekóder összesítője `2`-re nő. A normál dekóder mindkét
-   adataktív időszakban elfogadott három bájtot, de ebben a részletben
-   egyikből sem fogadott el érvényes időtáviratot. Két sikeres vételi
+   sikeres dekóder összesítője `2`-re nő. Két sikeres vételi
    alkalom látszik, de ebből önmagában nem állapítható meg a hosszú távú
    megbízhatóság vagy a ki nem írt táviratok tartalma.
 
