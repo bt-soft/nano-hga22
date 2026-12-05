@@ -12,15 +12,22 @@
 
 class HgaReceiver;
 
-/** @brief Az ADC és az időzítők hardveres kezelése. */
+/**
+ * @brief Az ADC és az időzítők hardveres kezelése.
+ */
 namespace HgaSampling {
-/** @brief Inicializálja az ADC-t és az időzítőket. */
-void begin();                                             // Inicializálja az ADC-t és az időzítőket
+
+/**
+ * @brief Inicializálja az ADC-t és az időzítőket.
+ */
+void begin();
+
 /**
  * @brief Feldolgozza a várakozó ADC-mintákat.
  * @param receiver A mintákat fogadó vevő.
  */
-void service(HgaReceiver &receiver);                      // Szolgáltatja az ADC mintákat a vevőnek
+void service(HgaReceiver &receiver);
+
 /**
  * @brief Megméri a Vcc tápfeszültséget.
  * @param receiver A mérés során kiszolgálandó vevő.
@@ -28,8 +35,11 @@ void service(HgaReceiver &receiver);                      // Szolgáltatja az AD
  * @return Igaz, ha a mérés sikerült.
  */
 bool readVccInVolts(HgaReceiver &receiver, float &volts); // Vcc feszültség mérése voltban
+
 #ifdef __DEBUG__
-/** @brief Visszaadja és frissíti az ADC-sor csúcsértékét. */
+/**
+ * @brief Visszaadja és frissíti az ADC-sor csúcsértékét.
+ */
 uint8_t takeQueuePeak();
 
 enum class Phase : uint8_t { OTHER, SAMPLES, SNR, HEADER, TIME, DATE, DIAGNOSTICS, COUNT };
@@ -42,7 +52,11 @@ class PhaseScope {
      * @param phase Az új fázis.
      */
     explicit PhaseScope(Phase phase) : previous_(currentPhase) { currentPhase = phase; }
-    /** @brief Visszaállítja a korábbi diagnosztikai fázist. */
+
+    /**
+     * @brief Visszaállítja a korábbi diagnosztikai fázist.
+     * @note A hatókörből való kilépéskor automatikusan visszaállítja az előző fázist.
+     */
     ~PhaseScope() { currentPhase = previous_; }
 
   private:

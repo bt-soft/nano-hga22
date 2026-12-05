@@ -14,7 +14,7 @@
 #include "HgaAutoTuner.h"
 #endif
 
-#define HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS (static_cast<uint8_t>(8))
+#define HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS 8
 
 /**
  * @brief A mintákból párhuzamos dekódolással időt előállító vevő.

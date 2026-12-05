@@ -1,13 +1,28 @@
+/**
+ * @file HgaAutoTuner.cpp
+ *
+ * @brief Az automatikus Goertzel hangolás kezelése, az eltérő Nano keverőfrekvenciák okozta hasznos jel frekvenciák azonosítása és a legesélyesebb alapfrekvencia kiválasztása.
+ *
+ */
+
 #include "HgaAutoTuner.h"
 
 #if HGA_AUTO_TUNE
+/**
+ * @brief Ellenőrzi, hogy az automatikus hangolás keresési állapotban van-e.
+ * @param now Az aktuális idő milliszekundumban.
+ * @param haveTime Van-e érvényes időadat.
+ * @param lastFrameMs Az utolsó időtávirat időpontja milliszekundumban.
+ * @return Igaz, ha a keresés engedélyezett.
+ */
 bool HgaAutoTuner::searching(uint32_t now, bool haveTime, uint32_t lastFrameMs) const {
-    return !calibrationLocked_ &&
-           !(haveTime && static_cast<uint32_t>(now - lastFrameMs) < 30000UL) &&
-           !(!haveTime && now < 12000UL) &&
-           !(attempted_ && static_cast<uint32_t>(now - lastAttemptMs_) < 15000UL);
+    return !calibrationLocked_ && !(haveTime && now - lastFrameMs < 30000UL) && !(!haveTime && now < 12000UL) && !(attempted_ && now - lastAttemptMs_ < 15000UL);
 }
 
+/**
+ * @brief Betölti és rögzíti a korábban igazolt hangolást.
+ * @param lowFrequency Az alsó frekvencia Hz-ben.
+ */
 void HgaAutoTuner::loadCalibration(uint16_t lowFrequency) {
     lowFrequency_ = lowFrequency;
     lastConfirmedFrequency_ = lowFrequency;
@@ -16,7 +31,9 @@ void HgaAutoTuner::loadCalibration(uint16_t lowFrequency) {
     calibrationLocked_ = true;
     resetScan();
 }
-
+/**
+ * @brief Megerősíti az aktuális hangolást. Megtaláltuk a helyes alapfrekvenciát.
+ */
 void HgaAutoTuner::confirm() {
     lastConfirmedFrequency_ = lowFrequency_;
     hasConfirmedFrequency_ = true;
@@ -25,17 +42,32 @@ void HgaAutoTuner::confirm() {
     resetScan();
 }
 
+/**
+ * @brief Visszaállítja a keresési állapotot és az aktuális legjobb frekvenciát
+ */
 void HgaAutoTuner::resetScan() {
     tick_ = 0;
     index_ = 0;
     sweep_ = 0;
 }
 
+/**
+ * @brief Feldolgozza a Goertzel eredményét és frissíti az automatikus hangolás állapotát
+ * @param goertzel A Goertzel objektum, amely az aktuális frekvencia komponenseket tartalmazza
+ * @param now Az aktuális idő milliszekundumban
+ * @param haveTime Jelzi, hogy van-e rendelkezésre álló idő
+ * @param lastFrameMs Az utolsó keret ideje milliszekundumban
+ * @return Igaz, ha az automatikus hangolás állapota megváltozott, hamis egyébként
+ */
 bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime, uint32_t lastFrameMs) {
 
-    // A kipróbált pár csak akkor maradjon aktív, ha 30 másodpercen belül igazolódik.
-    if (!confirmed_ && attempted_ && lowFrequency_ != lastConfirmedFrequency_ &&
-        static_cast<uint32_t>(now - lastAttemptMs_) >= HGA_TUNER_TRIAL_TIMEOUT_MS) {
+    // A kipróbált frekvenciapár csak akkor maradjon aktív,
+    // ha 30 másodpercen belül újra igazolódik.
+    if (!confirmed_                                           // Ha az aktuális hangolás nincs megerősítve
+        && attempted_                                         // Ha történt már hangolási kísérlet
+        && lowFrequency_ != lastConfirmedFrequency_           // Ha az aktuális alsó frekvencia eltér az utoljára igazolttól
+        && now - lastAttemptMs_ >= HGA_TUNER_TRIAL_TIMEOUT_MS // Ha a próbálkozási időkorlát lejárt
+    ) {
         lowFrequency_ = lastConfirmedFrequency_;
         confirmed_ = hasConfirmedFrequency_;
         lastAttemptMs_ = now;
@@ -63,8 +95,8 @@ bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime
     }
     int32_t energy = goertzel.probe(probeCoefficient_);
     if (goertzel.acEnergy(ac) && energy >= 200 && ac > 0) {
-        uint32_t value = static_cast<uint32_t>(energy) / ((ac >> 7) + 1U);
-        score = value > 65535UL ? 65535 : static_cast<uint16_t>(value);
+        uint32_t value = energy / ((ac >> 7) + 1U);
+        score = value > 65535UL ? 65535 : value;
     }
 
     // A binenkénti minimumot tartjuk meg: csak a folyamatosan jelen lévő (nyugalmi) hang marad magas,
@@ -78,9 +110,11 @@ bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime
         return false;
     }
     index_ = 0;
+
     if (++sweep_ < HGA_TUNER_SWEEP_COUNT) {
         return false;
     }
+
     sweep_ = 0;
 
     // A legstabilabb csúcs megkeresése
@@ -90,6 +124,7 @@ bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime
             peak = i;
         }
     }
+    // Ha a csúcs nem éri el a minimum küszöböt, nem folytatjuk a hangolást.
     if (minScore_[peak] < HGA_AUTO_TUNE_SCORE_THRESHOLD) {
         return false;
     }
@@ -102,7 +137,7 @@ bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime
         int32_t right = minScore_[peak + 1];
         int32_t denominator = left - 2 * center + right;
         if (denominator < 0) {
-            offset = static_cast<int16_t>(25 * (left - right) / denominator);
+            offset = 25 * (left - right) / denominator;
             if (offset > 25) {
                 offset = 25;
             } else if (offset < -25) {
@@ -111,7 +146,7 @@ bool HgaAutoTuner::push(const HgaGoertzel &goertzel, uint32_t now, bool haveTime
         }
     }
 
-    // A nyugalmi hang az alsó frekvencia, a felső hang ebből adódik (alsó + 340 Hz)
+    // A nyugalmi hang az alsó frekvencia, a felső hang a beállított frekvenciaeltolással adódik.
     uint16_t newLow = HGA_TUNER_MIN_FREQUENCY + peak * HGA_TUNER_FREQUENCY_STEP + offset;
     lastAttemptMs_ = now;
     attempted_ = true;

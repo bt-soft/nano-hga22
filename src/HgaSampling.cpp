@@ -15,9 +15,9 @@
 //   -> 1126400 = 1100 mV × 1024 lépés.
 // Az ADMUX úgy van beállítva, hogy az ADC bemenete a belső referencia legyen, míg a feszültségreferencia a Vcc.
 // Képlet: Vcc = (1,1 V × 1024 × 1000) / ADC_eredmény  = 1126400.0f / ADC_eredmény
-#define HGA_VCC_BANDGAP_ADC_MILLIVOLT 1126400UL
-#define HGA_ADC_OVERFLOW_BUSY (static_cast<uint8_t>(1))
-#define HGA_ADC_OVERFLOW_FULL (static_cast<uint8_t>(2))
+#define HGA_VCC_BANDGAP_ADC_MILLIVOLT 1126400.0f
+#define HGA_ADC_OVERFLOW_BUSY 1
+#define HGA_ADC_OVERFLOW_FULL 2
 
 // ADC mintavételezési sor és vezérlő változók.
 static volatile uint8_t adcQueue[256];
@@ -67,7 +67,7 @@ ISR(ADC_vect) {
         adcQueue[adcWrite] = sample;
         adcWrite = next;
 #ifdef __DEBUG__
-        uint8_t queued = static_cast<uint8_t>(next - adcRead);
+        uint8_t queued = next - adcRead;
         if (queued > adcQueuePeak) {
             adcQueuePeak = queued;
         }
@@ -149,7 +149,7 @@ uint8_t HgaSampling::takeQueuePeak() {
     uint8_t peak;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         peak = adcQueuePeak;
-        adcQueuePeak = static_cast<uint8_t>(adcWrite - adcRead);
+        adcQueuePeak = adcWrite - adcRead;
     }
     return peak;
 }
@@ -179,32 +179,32 @@ static uint16_t readAdcConversion() {
  */
 bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
 
-    const uint8_t savedAdmux = ADMUX;                                                    // ADMUX regiszter mentése
-    const uint8_t savedAdcsra = ADCSRA & static_cast<uint8_t>(~(_BV(ADSC) | _BV(ADIF))); // ADCSRA regiszter mentése
-    const uint8_t savedTimer2Control = TCCR2B;                                           // Timer2 vezérlő regiszter mentése
-    const uint8_t savedTimer2Mask = TIMSK2;                                              // Timer2 megszakítási maszk regiszter mentése
+    const uint8_t savedAdmux = ADMUX;                              // ADMUX regiszter mentése
+    const uint8_t savedAdcsra = ADCSRA & ~(_BV(ADSC) | _BV(ADIF)); // ADCSRA regiszter mentése
+    const uint8_t savedTimer2Control = TCCR2B;                     // Timer2 vezérlő regiszter mentése
+    const uint8_t savedTimer2Mask = TIMSK2;                        // Timer2 megszakítási maszk regiszter mentése
 
     // Timer2 megszakítások letiltása és állapot mentése
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        TIMSK2 &= static_cast<uint8_t>(~_BV(OCIE2A)); // Timer2 összehasonlító megszakítás letiltása
-        TCCR2B = 0;                                   // Timer2 leállítása
-        TIFR2 = _BV(OCF2A);                           // Timer2 összehasonlító megszakítás flag törlése
+        TIMSK2 &= ~_BV(OCIE2A); // Timer2 összehasonlító megszakítás letiltása
+        TCCR2B = 0;             // Timer2 leállítása
+        TIFR2 = _BV(OCF2A);     // Timer2 összehasonlító megszakítás flag törlése
     }
 
     // Várakozás az esetleges folyamatban lévő ADC konverzió befejezésére
     while (ADCSRA & _BV(ADSC)) {
     }
 
-    ADCSRA &= static_cast<uint8_t>(~_BV(ADIE));             // ADC megszakítás letiltása
+    ADCSRA &= ~_BV(ADIE);                                   // ADC megszakítás letiltása
     ADMUX = _BV(REFS0) | _BV(MUX3) | _BV(MUX2) | _BV(MUX1); // Vcc méréshez szükséges ADMUX beállítása
     delay(2);
 
-    static_cast<void>(readAdcConversion()); // Első dummy ADC konverzió
-    uint16_t result = readAdcConversion();  // ADC konverzió eredménye
+    readAdcConversion();                   // Első dummy ADC konverzió
+    uint16_t result = readAdcConversion(); // ADC konverzió eredménye
 
-    ADMUX = savedAdmux;                     // ADMUX regiszter visszaállítása a mentett értékre
-    static_cast<void>(readAdcConversion()); // Második dummy ADC konverzió
-    static_cast<void>(readAdcConversion()); // Harmadik dummy ADC konverzió
+    ADMUX = savedAdmux;                    // ADMUX regiszter visszaállítása a mentett értékre
+    readAdcConversion();                   // Második dummy ADC konverzió
+    readAdcConversion();                   // Harmadik dummy ADC konverzió
     ADCSRA = savedAdcsra | _BV(ADIF);
 
     service(receiver);     // A mérés közben a vevő feldolgozása
@@ -220,6 +220,6 @@ bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
     }
 
     // A mérés eredményének feldolgozása és a Vcc feszültség kiszámítása
-    volts = (static_cast<float>(HGA_VCC_BANDGAP_ADC_MILLIVOLT) / static_cast<float>(result)) / 1000.0f;
+    volts = (HGA_VCC_BANDGAP_ADC_MILLIVOLT / result) / 1000.0f;
     return true;
 }

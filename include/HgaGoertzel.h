@@ -11,23 +11,39 @@
 
 #include "defines.h"
 
+// A 1900/2240 Hz-es alapértékekhez előre kiszámított Q14-együtthatók.
+#if HGA_LOW_FREQUENCY_DEFAULT == 1900 && HGA_HIGH_FREQUENCY_OFFSET_DEFAULT == 340
+#define HGA_GOERTZEL_PRECALCULATED_DEFAULTS 1
+#define HGA_GOERTZEL_DEFAULT_LOW_COEFFICIENT 2571
+#define HGA_GOERTZEL_DEFAULT_HIGH_COEFFICIENT (-6140)
+#else
+#define HGA_GOERTZEL_PRECALCULATED_DEFAULTS 0
+#endif
+
 /**
  * @brief Két Goertzel-szűrővel méri az FSK két frekvenciájának energiáját.
  *
  * 8 kHz-es mintavételt feltételez; egy ablak 40 mintából áll, az újabb eredmények 10 mintánként készülnek.
- * A névleges célfrekvenciák 1900 Hz és 2240 Hz; az energiák relatív értékek.
+ * A célfrekvenciák alapértékét a defines.h adja meg; az energiák relatív értékek.
  * A szűrők az aktuális ablak átlagával távolítják el az egyenkomponenst.
  */
 class HgaGoertzel {
   public:
-#if HGA_AUTO_TUNE
+#if !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+    /** @brief Kiszámítja az alapértelmezett célfrekvenciák együtthatóit. */
+    HgaGoertzel();
+#endif
+
+#if HGA_AUTO_TUNE || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
     /**
      * @brief Kiszámítja egy frekvencia Goertzel-együtthatóját.
      * @param frequency A frekvencia Hz-ben.
      * @return Az együttható Q14-es fixpontos alakja.
      */
     static int16_t coefficient(uint16_t frequency);
+#endif
 
+#if HGA_AUTO_TUNE
     /**
      * @brief Beállítja a két célfrekvencia együtthatóit.
      * @param frequency Az alsó célfrekencia Hz-ben.
@@ -78,8 +94,13 @@ class HgaGoertzel {
     uint8_t count_ = 0;       // A minták száma az ablakban.
     uint8_t hop_ = 0;         // A minták közötti lépésköz.
     uint16_t sum_ = 0;        // Az ablak mintáinak összege.
-#if HGA_AUTO_TUNE
-    int16_t lowCoefficient_ = 2571;
-    int16_t highCoefficient_ = -6140;
+#if HGA_AUTO_TUNE || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+#if HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+    int16_t lowCoefficient_ = HGA_GOERTZEL_DEFAULT_LOW_COEFFICIENT;
+    int16_t highCoefficient_ = HGA_GOERTZEL_DEFAULT_HIGH_COEFFICIENT;
+#else
+    int16_t lowCoefficient_;
+    int16_t highCoefficient_;
+#endif
 #endif
 };

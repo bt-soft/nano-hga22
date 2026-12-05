@@ -45,7 +45,8 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 A [KiCad-kapcsolási rajz](KiCad/Nano-HGA22-Clock/Nano-HGA22-Clock.kicad_sch)
 az itt leírt hardver forrása. Az alkatrészértékek a rajzról származnak;
 az alábbi számított frekvenciák és erősítések közelítő értékek, nem
-helyettesítik a megépített készülék mérését.
+helyettesítik a megépített készülék mérését. A korábbi mérési eredményeket
+és AGC-beállításokat az átrajzolt kapcsoláson ismét ellenőrizni kell.
 
 ```text
 L1/C1/C4 antenna-kör
@@ -58,58 +59,62 @@ L1/C1/C4 antenna-kör
   → A0 ADC
 ```
 
-- **Antenna és Q2:** az L1 ferrittekercs névleges értéke kb. 615 µH;
+- **Antenna és Q2:** az L1 ferrittekercs névleges értéke kb. 623 µH;
   C1 = 2,2 nF és a C4 = 10–40 pF trimmer az antennával párhuzamos
-  hangolókört alkot. Ideális alkatrészekkel ez kb. 135,6–136,5 kHz-es
+  hangolókört alkot. Ideális alkatrészekkel ez kb. 134,7–135,6 kHz-es
   rezonanciát jelent; a tekercs valós induktivitása, a parazita
   kapacitások és a beállítás módosítják. Q2 BF256B drainje +5 V-on,
-  source-a az R8 = 4,7 kΩ ellenálláson át a földön van; source-követőként
-  főként impedanciát illeszt. A jelet a C8 = 10 nF csatolja az U1B
-  bemenetére, amelyet az R10 = 100 kΩ a Vref-re előfeszít.
+  source-a az R5 = 4,7 kΩ ellenálláson át a földön van; source-követőként
+  főként impedanciát illeszt. A jelet a C7 = 22 nF csatolja az U1B
+  bemenetére, amelyet az R8 = 100 kΩ a Vref-re előfeszít.
 
-- **U1B RF-erősítő:** MCP604 neminvertáló fokozat. R16 = 100 kΩ a
-  kimenet és a negatív bemenet közötti visszacsatolás, R12 = 4,7 kΩ
+- **U1B RF-erősítő:** MCP604 neminvertáló fokozat. R12 = 100 kΩ a
+  kimenet és a negatív bemenet közötti visszacsatolás, R10 = 1,5 kΩ
   a negatív bemenetről Vref-re csatlakozik; az ideális, kisfrekvenciás
-  erősítés így kb. 22,3-szeres. Ez nem MFB-sávszűrő. Az MCP604 kb.
-  2,8 MHz-es erősítés-sávszélesség szorzója miatt a 22,3-szoros
-  beállításhoz tartozó becsült zárt hurkú sávszélesség csak kb. 125 kHz;
+  erősítés így kb. 67,7-szeres. Ez nem MFB-sávszűrő. Az MCP604 kb.
+  2,8 MHz-es erősítés-sávszélesség szorzója alapján a 67,7-szeres
+  beállításhoz tartozó becsült zárt hurkú sávszélesség csak kb. 41 kHz;
   a kb. 135 kHz-es vivőn a tényleges erősítés már kisebb és mérendő.
-  A kimenetet a C2 = 10 nF és az R5 = 2,2 kΩ csatolja Q1 drainjére.
+  A kimenetet a C6 = 10 nF és az R1 = 2,2 kΩ csatolja Q1 drainjére.
 
 - **Q1 keverő:** a BS170 source-a földön van, gate-jét a Nano D9
-  vezérli az R3 = 2,2 kΩ ellenálláson át; az R4 = 100 kΩ a gate
+  vezérli az R4 = 2,2 kΩ ellenálláson át; az R3 = 100 kΩ a gate
   alapállapotát biztosítja. A Timer1 D9-en névleg 133 333,33 Hz-es
   négyszögjelet ad. Q1 kapcsolóként keveri ezt az U1B felől érkező
-  rádiójellel. A drain R6 = 100 kΩ-os földellenállásra és az R7
+  rádiójellel. A drain R2 = 100 kΩ-os földellenállásra és az R6
   aluláteresztő tagra csatlakozik. A keverés különbségi összetevőjét
   az ezt követő aluláteresztők engedik tovább; nincs külön rejtett
   frekvenciaeltoló fokozat.
 
 - **Keverő utáni szűrés és U1A:** két passzív RC-aluláteresztő következik:
-  R7 = R9 = 10 kΩ, C6 = C7 = 4,7 nF. Egy-egy pólusuk ideálisan kb.
-  3,39 kHz. Mivel a tagok puffer nélkül követik egymást, egymást
+  R6 = R7 = 4,7 kΩ, C5 = C8 = 4,7 nF. Egy-egy pólusuk ideálisan kb.
+  7,2 kHz. Mivel a tagok puffer nélkül követik egymást, egymást
   terhelik; a tényleges kaszkádátvitel és az aliasgátlás mérendő.
   C9 = 100 nF csatolja a jelet az U1A bemenetére,
-  az R11 = 10 kΩ Vref-re előfeszíti. U1A-nál R17 = 100 kΩ a
-  visszacsatolás, R13 = 4,7 kΩ Vref-re csatlakozik; a névleges
-  kisfrekvenciás erősítés kb. 22,3-szeres. A két RC-pólus ideális
-  együttes csillapítása 4 kHz-en csak kb. 8 dB, ezért az aliasgátlást
+  az R9 = 10 kΩ Vref-re előfeszíti. U1A-nál R13 = 100 kΩ a
+  visszacsatolás, R11 = 2,2 kΩ Vref-re csatlakozik; a névleges
+  kisfrekvenciás erősítés kb. 46,5-szeres. A két különállónak feltételezett
+  RC-pólus együttes csillapítása 4 kHz-en csak kb. 2,3 dB, ezért az aliasgátlást
   mérés nélkül nem szabad elegendőnek tekinteni.
 
-- **U1D erősítő:** C12 = 100 nF csatolja U1A kimenetét U1D
-  neminvertáló bemenetére; R20 = 47 kΩ Vref-re előfeszít. Az U1D
-  visszacsatolásában R22 = 47 kΩ és R21 = 47 kΩ található. A negatív
-  bemenetről C13 = 100 nF vezet a három kapcsolt ellenállásághoz:
-  R14 = 47 kΩ a D2-re, R15 = 22 kΩ a D3-ra, R18 = 10 kΩ a D8-ra.
+- **U1D erősítő:** C10 = 100 nF csatolja U1A kimenetét U1D
+  neminvertáló bemenetére; R14 = 47 kΩ Vref-re előfeszít. Az U1D
+  kimenetét R21 = 47 kΩ köti a negatív bemenethez, amelyet R20 = 47 kΩ
+  köt Vref-re. A negatív bemenetről C11 = 100 nF vezet a három kapcsolt
+  ellenállásághoz: R15 = 47 kΩ a D2-re, R16 = 22 kΩ a D3-ra,
+  R17 = 10 kΩ a D4-re.
   Egy ág OUTPUT LOW állásban a földre kapcsol (nagyobb erősítés),
   INPUT állásban lekapcsol; a lábat a firmware soha nem hajtja HIGH-ra.
 
   **Lépcsős AGC** ([HgaAgc.h](include/HgaAgc.h)): a három ág nyolc
-  fokozatot ad (0 = egységnyi erősítés, 7 = mindhárom ág bekapcsolva).
-  A fokozat bitjei: 0 = D2, 1 = D3, 2 = D8. Ha Rf = R22 = 47 kΩ, az
-  erősítés `1 + Rf/Rg`: 1,0 / 2,0 / 3,1 / 4,1 / 5,7 / 6,7 / 7,8 / 8,8×
-  (0–18,9 dB); ha a visszacsatolás R21 + R22 = 94 kΩ, a tartomány
-  nagyobb. A szabályozás a lehető legkisebb erősítésre törekszik:
+  fokozatot ad (0 = mindhárom ág kikapcsolva, 7 = mindhárom ág bekapcsolva).
+  A fokozat bitjei: 0 = D2, 1 = D3, 2 = D4. A lábak PORTD-bitjeit a
+  `HgaAgc.h` elején lévő `HGA_AGC_GAIN_BIT_0`–`HGA_AGC_GAIN_BIT_2`
+  definíciók adják meg; más port használatához a portkezelést is módosítani
+  kell. A kondenzátor hatását elhanyagolva, Vref-et váltakozóáramú földnek
+  tekintve az erősítés közelítőleg 2,0 / 3,0 / 4,1 / 5,1 / 6,7 / 7,7 /
+  8,8 / 9,8× (6,0–19,9 dB). A tényleges erősítés frekvenciafüggő és
+  mérendő. A szabályozás a lehető legkisebb erősítésre törekszik:
   a célhang teljesítménye (`HGA_AGC_LOW_ENERGY` / `HGA_AGC_HIGH_ENERGY`,
   a `defines.h`-ban) alapján az alsó határ alatt kb. 2 s után növeli,
   a felső fölött kb. 0,6 s után csökkenti az erősítést. A célhang az
@@ -135,20 +140,35 @@ L1/C1/C4 antenna-kör
   Minden indításkor a maximális fokozatról kezdi a keresést; a megtalált AGC
   fokozatot nem menti EEPROM-ba. Így nincs rögzített 5-ös alsó korlát: a
   használható fokozatot az érvényes táviratok alapján keresi. Ha 0.
-  fokozatban is túlvezérlés van, az előző fokozatok (U1B, U1A, keverő)
-  hibásak; ezt az AGC nem tudja kezelni.
+  fokozatban is túlvezérlés van, az AGC nem tudja tovább csökkenteni az
+  erősítést; az U1D és a korábbi fokozatok jelszintjét is ellenőrizni kell.
 
-- **Vref és csatlakozások:** U1C puffereli az R1 = R2 = 100 kΩ
+- **Vref és csatlakozások:** U1C puffereli az R18 = R19 = 100 kΩ
   osztóval előállított, névleg tápfeszültség-felező referenciát;
-  C3 = 10 µF és C5 = 10 nF szűri. A felhasználó a megépített lapon
+  C12 = 10 µF és C13 = 10 nF szűri. A felhasználó a megépített lapon
   Vref-ként kb. 2,4 V-ot mért. U1D kimenete az A0 bemenetre kerül,
   és a jel alapvonala Vref körül van. A firmware D9-et használja
   keverőjelre, A0-t ADC-bemenetre. A Nokia 5110 kijelző bekötése:
-  D4 = reset, D6 = D/C, D7 = CS, D11 = DIN és D13 = SCLK; a JP2–JP6
-  forraszjumper köti össze ezeket a vonalakat. A JP1 a kijelző tápját
-  választja, a háttérvilágítás J1-7 lába az R23 = 390 Ω ellenálláson át
-  kap tápot. A JP1 állását a konkrét kijelzőmodul megengedett
-  tápfeszültségéhez kell igazítani.
+  D5 = reset, D6 = D/C, D7 = CS, D11 = DIN és D13 = SCLK.
+  A kijelző hardveres SPI-t használ: a Nano ATmega328P-n mindkét láb kötött:
+  a DIN-nek a D11-es MOSI-n, az SCLK-nak a D13-as SCK-n kell maradnia.
+  Más lábakhoz szoftveres SPI és kódmódosítás szükséges; a lassabb
+  kijelzőfrissítés csökkentheti az
+  ADC-minták feldolgozására rendelkezésre álló időt, és növelheti a puffer
+  túlcsordulásának kockázatát. Ilyen változtatásnál a vételt és a
+  mintavesztést külön ellenőrizni kell.
+  A JP1 középső lábát a kijelzőnek megfelelően a +3,3 V-os vagy a +5 V-os
+  oldalhoz kell kapcsolni, egyszerre csak az egyikhez. A háttérvilágítás
+  J1-7 lába ettől függetlenül az R22 = 390 Ω ellenálláson át +5 V-ot kap;
+  ennek megfelelőségét is ellenőrizni kell a kijelzőmodulnál.
+
+  A kijelző öt jelvezetékén R23–R27 egyenként 10 kΩ-os soros ellenállás,
+  amelyeket rendre a JP2–JP6 zárása áthidal. Nyitott jumpernél a megfelelő
+  jel az ellenálláson keresztül halad. Ezek az ellenállások önmagukban nem
+  alakítják át az 5 V-os logikai szintet 3,3 V-ra: ellenőrizni kell a
+  kijelző bemeneteinek megengedett feszültségét, és szükség esetén megfelelő
+  szintillesztőt kell használni. A soros ellenállások hatását a gyors SPI-jelre
+  is ellenőrizni kell.
 
 ### Kijelző és szinkronállapot
 
@@ -162,7 +182,8 @@ nélkül az idő helyén
 `--:--`, a dátum helyén kötőjelek jelennek meg. A vízszintes vonallal
 elválasztott láblécben balra az AGC fokozata (`G0`–`G7`), jobbra az
 `SNR: +0 dB` formátumú érték látható. Az első becslésig `SNR: -- dB`
-jelenik meg.
+jelenik meg. Az `SNR:` felirat az induláskor kerül a láblécre, később csak
+az értéke frissül.
 
 A `Carrier` a frekvenciaenergia-detektor állapota. A `Sync` akkor aktív,
 ha van elfogadott idő, a jelfolyam állapota egészséges, az utolsó érvényes
@@ -187,9 +208,8 @@ interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmaz
 ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
 sávban, a nyugalmi sípolás alatt mért jel/zavar arányának közelítése. A
 közeli frekvenciájú zavar ettől még nem különíthető el a HGA22-jeltől.
-Az SNR-szöveg kirajzolása közben a program részletekben
-feldolgozza a várakozó ADC-mintákat, hogy csökkentse a puffer megtelésének
-esélyét.
+Az SNR-érték területének törlése közben a program részletekben feldolgozza
+a várakozó ADC-mintákat, hogy csökkentse a puffer megtelésének esélyét.
 
 A Nano a Vcc-t induláskor, majd percenként méri az ATmega belső
 referenciájával. A mérés rövid időre leállítja a mintavételezést és
@@ -245,7 +265,7 @@ aktív maradhat.
 
 A kijelzőkönyvtár a sávok és karakterek rajzolásakor sok pixelt dolgoz fel.
 Egy hibakeresési napló 38 puffermegteléséből 33 az SNR kiszámítása vagy
-rajzolása közben történt. Ezért az SNR-szöveg területének törlése kisebb
+rajzolása közben történt. Ezért az SNR-érték területének törlése kisebb
 darabokban történik, köztük mintafeldolgozással. A fejléc-, idő- és
 dátumrajzolás közben is vannak ilyen hívások. Ezek együttműködési pontok,
 nem felesleges ismétlések: segítenek, hogy rajzolás közben ne gyűljön
@@ -265,6 +285,10 @@ jelszint.
 
 A szűrők alapértéke **1900 Hz** és **2240 Hz**; a felső frekvencia az alsó
 plusz 340 Hz. Ezek szoftveres értékek, nem a rajzból következő, igazolt IF-ek.
+Az alsó alapfrekvenciát és a frekvenciaeltolást az `include/defines.h` fájlban
+a `HGA_LOW_FREQUENCY_DEFAULT`, illetve a `HGA_HIGH_FREQUENCY_OFFSET_DEFAULT`
+határozza meg. Eltérő alapértékeknél az együtthatók induláskor számítódnak ki,
+kikapcsolt automatikus hangolás esetén is.
 Az automatikus hangolás a két frekvenciát együtt tolja el, és az adott Nano
 számára érvényes párt az első sikeres vétel után megjegyzi.
 

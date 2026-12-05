@@ -1,6 +1,6 @@
 /**
  * @file HgaDisplay.h
- * @brief A Nokia 5110-eskijelző inicializálása és frissítése.
+ * @brief A Nokia 5110-eskijelző Kezelése.
  */
 #pragma once
 

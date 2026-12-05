@@ -4,7 +4,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
     // Ha két másodpercig nem érkezett bájt, a részben összegyűjtött keretet eldobjuk.
     if ((used_ != 0 || discardRemaining_ != 0) &&
-        static_cast<uint32_t>(now - lastByteMs_) >= 2000UL) {
+        now - lastByteMs_ >= 2000UL) {
         reset();
     }
 
@@ -43,13 +43,13 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
     // A nem időkereteket a fejléc ellenőrzése után, tárolás nélkül átugorjuk.
     if (used_ == 4 && frame_[1] != 10) {
-        discardRemaining_ = static_cast<uint8_t>(frame_[1] + 2);
+        discardRemaining_ = frame_[1] + 2;
         used_ = 0;
         return false;
     }
 
     // Ellenőrizzük, hogy a keret elérte-e a minimális hosszát.
-    if (used_ < 4 || used_ < static_cast<uint8_t>(frame_[1] + 6)) {
+    if (used_ < 4 || used_ < frame_[1] + 6) {
         // A keret még nem érte el a teljes hosszát.
         return false;
     }
@@ -69,7 +69,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
         HgaTime t;
 
         // Kiolvassuk az időadatokat a keretből.
-        t.millisecond = static_cast<uint16_t>(frame_[7]) | (static_cast<uint16_t>(frame_[8] & 3) << 8);
+        t.millisecond = frame_[7] | ((frame_[8] & 3) << 8);
 
         // Másodperc és a perc
         t.second = frame_[8] >> 2;

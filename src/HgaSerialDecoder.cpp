@@ -1,11 +1,21 @@
 #include "HgaSerialDecoder.h"
 
+/**
+ * @brief A dekóder állapotának visszaállítása.
+ */
 void HgaSerialDecoder::reset() {
     state_ = 0;
     previous_ = false;
     wait_ = 0;
 }
 
+/**
+ * @brief Bitfolyam feldolgozása és bájt dekódolása.
+ *
+ * @param bit Az aktuális bit.
+ * @param out A dekódolt bájt, ha sikeres.
+ * @return Igaz, ha egy teljes bájt sikeresen dekódolódott.
+ */
 bool HgaSerialDecoder::push(bool bit, uint8_t &out) {
 
     // Startbit keresése
@@ -38,7 +48,7 @@ bool HgaSerialDecoder::push(bool bit, uint8_t &out) {
 
     } else if (state_ <= 9) { // Adatbitek feldolgozása
         if (bit) {
-            value_ |= static_cast<uint8_t>(1U << (state_ - 2));
+            value_ |= 1U << (state_ - 2);
             parity_ ^= 1;
         }
         ++state_;

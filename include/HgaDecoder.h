@@ -31,7 +31,10 @@ class HgaDecoder {
      */
     explicit HgaDecoder(HgaDecoderKind kind) : serial_(kind == HgaDecoderKind::EARLY), kind_(kind) {}
 
-    /** @brief Visszaadja a dekóder létrehozásakor megadott típusát. */
+    /**
+     * @brief Visszaadja a dekóder létrehozásakor megadott típusát.
+     * @return A dekóder típusa.
+     */
     HgaDecoderKind kind() const { return kind_; }
 
     /**
@@ -63,6 +66,8 @@ class HgaDecoder {
      */
     HgaFrameParser parser_;
 
-    /** @brief A dekóder típusa a diagnosztikai számláláshoz. */
+    /**
+     * @brief A dekóder típusa a diagnosztikai számláláshoz.
+     */
     const HgaDecoderKind kind_;
 };

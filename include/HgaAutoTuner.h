@@ -1,7 +1,9 @@
 #pragma once
 /**
  * @file HgaAutoTuner.h
- * @brief Az automatikus Goertzel hangolás kezelése
+ *
+ * @brief Az automatikus Goertzel hangolás kezelése, az eltérő Nano keverőfrekvenciák okozta hasznos jel frekvenciák azonosítása és a legesélyesebb alapfrekvencia kiválasztása.
+ *
  */
 
 #include <stdint.h>
@@ -9,11 +11,11 @@
 #include "HgaGoertzel.h"
 #include "defines.h"
 
-#define HGA_TUNER_MIN_FREQUENCY (static_cast<uint16_t>(1200))
-#define HGA_TUNER_FREQUENCY_STEP (static_cast<uint16_t>(50))
-#define HGA_TUNER_BIN_COUNT (static_cast<uint8_t>(37))
-#define HGA_TUNER_SWEEP_COUNT (static_cast<uint8_t>(4)) // Ennyi teljes pásztázás minimumát vesszük
-#define HGA_TUNER_TRIAL_TIMEOUT_MS 30000UL
+#define HGA_TUNER_MIN_FREQUENCY 1200U      // A minimum frekvencia Hz-ben
+#define HGA_TUNER_FREQUENCY_STEP 50U       // A frekvencia lépésköz Hz-ben
+#define HGA_TUNER_BIN_COUNT 37             // A bin-ek száma a pásztázáshoz
+#define HGA_TUNER_SWEEP_COUNT 4            // Ennyi teljes pásztázás minimumát vesszük
+#define HGA_TUNER_TRIAL_TIMEOUT_MS 30000UL // 30 másodperc próbálkozási időkorlát
 
 class HgaAutoTuner {
   public:
@@ -22,11 +24,28 @@ class HgaAutoTuner {
      */
     HgaAutoTuner() {}
 
-    /** @brief Visszaadja az aktuális alsó frekvenciát Hz-ben. */
+    /**
+     * @brief Visszaadja az aktuális alsó frekvenciát Hz-ben.
+     * @return Az aktuális alsó frekvencia Hz-ben.
+     */
     uint16_t lowFrequency() const { return lowFrequency_; }
-    /** @brief Jelzi, hogy történt-e már hangolási kísérlet. */
+
+    /**
+     * @brief Jelzi, hogy történt-e már hangolási kísérlet.
+     * @return Igaz, ha történt már hangolási kísérlet.
+     */
     bool attempted() const { return attempted_; }
-    /** @brief Jelzi, hogy az aktuális hangolás igazolt-e. */
+
+    /**
+     * @brief Jelzi, hogy van-e már igazolt frekvencia.
+     * @return Igaz, ha van már igazolt frekvencia.
+     */
+    bool hasConfirmedFrequency() const { return hasConfirmedFrequency_; }
+
+    /**
+     * @brief Jelzi, hogy az aktuális hangolás igazolt-e.
+     * @return Igaz, ha az aktuális hangolás igazolt.
+     */
     bool confirmed() const { return confirmed_; }
 
     /**
@@ -45,7 +64,8 @@ class HgaAutoTuner {
     void loadCalibration(uint16_t lowFrequency);
 
     /**
-     * @brief Megerősíti az aktuális hangolást
+     * @brief Megerősíti az aktuális hangolást.
+     * Megtaláltuk a helyes alapfrekvenciát.
      */
     void confirm();
 
@@ -73,17 +93,17 @@ class HgaAutoTuner {
      */
     static uint16_t distance(uint16_t a, uint16_t b) { return a > b ? a - b : b - a; }
 
-    uint16_t minScore_[HGA_TUNER_BIN_COUNT] = {};
-    uint32_t lastAttemptMs_ = 0;
-    int16_t probeCoefficient_ = 0;
-    uint16_t lowFrequency_ = 1900;
-    uint16_t lastConfirmedFrequency_ = 1900;
-    uint8_t tick_ = 0;
-    uint8_t index_ = 0;
-    uint8_t coefficientIndex_ = 255;
-    uint8_t sweep_ = 0;
-    bool attempted_ = false;
-    bool hasConfirmedFrequency_ = false;
-    bool confirmed_ = false;
-    bool calibrationLocked_ = false;
+    uint16_t minScore_[HGA_TUNER_BIN_COUNT] = {};                 // A bin pontszáma: a hang részaránya az ablak teljes váltakozó energiájában
+    uint32_t lastAttemptMs_ = 0;                                  // Az utolsó hangolási kísérlet időpontja milliszekundumban
+    int16_t probeCoefficient_ = 0;                                // A Goertzel koefficiens a jelenlegi binhez
+    uint16_t lowFrequency_ = HGA_LOW_FREQUENCY_DEFAULT;           // Az aktuális alsó frekvencia Hz-ben
+    uint16_t lastConfirmedFrequency_ = HGA_LOW_FREQUENCY_DEFAULT; // Az utoljára igazolt alsó frekvencia Hz-ben
+    uint8_t tick_ = 0;                                            // A belső számláló a hangolási folyamatban
+    uint8_t index_ = 0;                                           // Az aktuális bin index a hangolási folyamatban
+    uint8_t coefficientIndex_ = 255;                              // Az aktuális Goertzel koefficiens index
+    uint8_t sweep_ = 0;                                           // A sweep állapota a hangolási folyamatban
+    bool attempted_ = false;                                      // Jelzi, hogy történt-e már hangolási kísérlet
+    bool hasConfirmedFrequency_ = false;                          // Jelzi, hogy van-e már igazolt frekvencia
+    bool confirmed_ = false;                                      // Jelzi, hogy az aktuális hangolás igazolt-e
+    bool calibrationLocked_ = false;                              // Jelzi, hogy a kalibráció zárolva van-e
 };

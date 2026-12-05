@@ -21,7 +21,7 @@
 // eltérései miatt a használható frekvenciapár készülékenként eltérhet. A hangolást
 // csak egy érvényes időtávirat igazolja; az igazolt alsó frekvencia EEPROM-ba kerül.
 //
-// A HGA_AUTO_TUNE 0 esetén a rögzített 1900/2240 Hz marad.
+// A HGA_AUTO_TUNE 0 esetén a lenti alapértelmezett frekvenciapár marad rögzítve.
 #ifndef HGA_AUTO_TUNE
 #define HGA_AUTO_TUNE 1
 #endif
@@ -53,3 +53,12 @@
 
 // A kijelző frissítésének intervalluma (ms)
 #define HGA_DISPLAY_REFRESH_INTERVAL_MS (500UL)
+
+// Az alapértelmezett HGA22 alsó/nyugalmi frekvencia (Hz)
+#define HGA_LOW_FREQUENCY_DEFAULT 1900
+
+// Az alapértelmezett HGA22 frekvenciaeltolás (Hz)
+#define HGA_HIGH_FREQUENCY_OFFSET_DEFAULT 340
+
+// Az alapértelmezett HGA22 felső frekvencia (Hz)
+// #define HGA_HIGH_FREQUENCY_DEFAULT (HGA_LOW_FREQUENCY_DEFAULT + HGA_HIGH_FREQUENCY_OFFSET_DEFAULT)

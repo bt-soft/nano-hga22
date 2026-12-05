@@ -223,7 +223,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
 #endif
 
     // Ha eltelt egy másodperc, frissítse a diagnosztikai információkat.
-    if (diagnosticsLine == 0 && static_cast<uint32_t>(now - diagnosticsStartMs) >= 1000UL) {
+    if (diagnosticsLine == 0 && now - diagnosticsStartMs >= 1000UL) {
         if (Serial.availableForWrite() < 63) {
             return;
         }
@@ -359,7 +359,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.print(F("Goetzel hangolás: alsó="));
             Serial.print(diagnosticsReport.lowFrequency);
             Serial.print(F(" felső="));
-            Serial.print(diagnosticsReport.lowFrequency + 340U);
+            Serial.print(diagnosticsReport.lowFrequency + HGA_HIGH_FREQUENCY_OFFSET_DEFAULT);
             Serial.print(F(" Hz mód="));
             if (diagnosticsReport.tuningConfirmed) {
                 Serial.println(F("igazolt"));

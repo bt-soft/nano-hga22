@@ -1,10 +1,12 @@
 /**
  * @file HgaCarrierDetector.h
+ *
  * @brief A vivőjel észlelése.
- *  Amikor a rendszer nem továbbít felhasználói adatokat (üresjáratban/szünetekben van), nem a frekvenciáját változtatja meg, hanem időszinkronizációs jeleket (időkódot) sugároz 12–15 másodpercenként.
- *  A nyilvános spektrum-megfigyelés szerint a nyugalmi vivő 135,43 kHz;
- *  a táviratok alatt a jel 135,77 kHz-re tér ki. Ezért a nyugalmi sípolás
- *  az FSK alacsonyabb frekvenciájának felel meg.
+ *  Amikor a rendszer nem továbbít felhasználói adatokat (üresjáratban/szünetekben van),
+ *  nem a frekvenciáját változtatja meg, hanem időszinkronizációs jeleket (időkódot) sugároz 12–15 másodpercenként.
+ *
+ * A spektrum-megfigyelés szerint a nyugalmi vivő 135,43 kHz; a táviratok alatt a jel 135,77 kHz-re tér ki.
+ * Ezért a nyugalmi "sípolás" az FSK alacsonyabb frekvenciájának felel meg.
  * Ezt a sipolást figyeljük a "vivőjel" észlelése során.
  *
  */

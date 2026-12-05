@@ -25,16 +25,16 @@ namespace {
 #define HGA_TUNING_EEPROM_ADDRESS 0
 
 // Magic bytes az EEPROM aláírásához.
-#define HGA_TUNING_MAGIC_0 (static_cast<uint8_t>('H'))
-#define HGA_TUNING_MAGIC_1 (static_cast<uint8_t>('G'))
-#define HGA_TUNING_RECORD_VERSION (static_cast<uint8_t>(1))
+#define HGA_TUNING_MAGIC_0 'H'
+#define HGA_TUNING_MAGIC_1 'G'
+#define HGA_TUNING_RECORD_VERSION 1
 
 /**
  * @brief Kiszámítja a tuning kalibráció ellenőrző összegét.
  * @param lowFrequency Az alacsony frekvencia értéke.
  * @return Az ellenőrző összeg.
  */
-uint8_t tuningChecksum(uint16_t lowFrequency) { return static_cast<uint8_t>(0xA5U ^ HGA_TUNING_RECORD_VERSION ^ static_cast<uint8_t>(lowFrequency) ^ static_cast<uint8_t>(lowFrequency >> 8)); }
+uint8_t tuningChecksum(uint16_t lowFrequency) { return 0xA5U ^ HGA_TUNING_RECORD_VERSION ^ lowFrequency ^ (lowFrequency >> 8); }
 
 /**
  * @brief Beolvassa a tuning kalibrációt az EEPROM-ból.
@@ -79,8 +79,8 @@ void saveTuningCalibration(uint16_t lowFrequency) {
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS, 0);
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 1, 0);
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 2, HGA_TUNING_RECORD_VERSION);
-    EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 3, static_cast<uint8_t>(lowFrequency));
-    EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 4, static_cast<uint8_t>(lowFrequency >> 8));
+    EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 3, lowFrequency);
+    EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 4, lowFrequency >> 8);
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 5, tuningChecksum(lowFrequency));
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS, HGA_TUNING_MAGIC_0);
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 1, HGA_TUNING_MAGIC_1);
@@ -126,14 +126,14 @@ int8_t HgaReceiver::snrDb() const {
     }
     // A zaj teljesítményének kiszámítása és a jel-zaj arány számítása.
     uint32_t noisePower = snrNoisePower_ == 0 ? 1 : snrNoisePower_;
-    float ratio = static_cast<float>(snrSignalPower_) / static_cast<float>(noisePower);
+    float ratio = static_cast<float>(snrSignalPower_) / noisePower;
     float value = 10.0f * log10f(ratio);
 
     // A jel-zaj arány dB-ben.
     const float rounded = value >= 0.0f ? value + 0.5f : value - 0.5f;
 
     // A lekerekített értéket a -20 és 20 közé korlátozzuk.
-    return static_cast<int8_t>(constrain(rounded, -20.0f, 20.0f));
+    return constrain(rounded, -20.0f, 20.0f);
 }
 
 /**
@@ -154,7 +154,7 @@ void HgaReceiver::updateSnr(int32_t low, int32_t high, uint32_t acEnergy) {
     }
 
     int32_t peak = low > high ? low : high;
-    uint32_t tonePower = peak > 0 ? (static_cast<uint32_t>(peak) + 10U) / 20U : 0;
+    uint32_t tonePower = peak > 0 ? (peak + 10UL) / 20U : 0;
     if (tonePower > acEnergy) {
         tonePower = acEnergy;
     }
@@ -185,11 +185,11 @@ void HgaReceiver::updateReferences(int32_t low, int32_t high) {
 
     // Frissítjük az alsó és felső hang csúcsértékeit, ha az aktuális energia nagyobb.
     if (low > 0 && static_cast<uint32_t>(low) > lowReference_) {
-        lowReference_ = static_cast<uint32_t>(low);
+        lowReference_ = low;
     }
     // Ha az aktuális energia kisebb, a csúcsérték lassan csökken.
     if (high > 0 && static_cast<uint32_t>(high) > highReference_) {
-        highReference_ = static_cast<uint32_t>(high);
+        highReference_ = high;
     }
 
     // Minden 64. frissítésnél (kb. 80 ms) csökkentjük a csúcsokat. Ez biztosítja a lassú csökkenést.
@@ -217,8 +217,8 @@ bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
     }
 
     // A szorzatok 32 biten maradnak: a >> 5 után 2·10^6-ig biztonságosan elférnek.
-    uint32_t lowValue = low > 0 ? static_cast<uint32_t>(low) >> 5 : 0;
-    uint32_t highValue = high > 0 ? static_cast<uint32_t>(high) >> 5 : 0;
+    uint32_t lowValue = low > 0 ? low >> 5 : 0;
+    uint32_t highValue = high > 0 ? high >> 5 : 0;
     return highValue * (lowReference_ >> 5) > lowValue * (highReference_ >> 5);
 }
 
@@ -394,7 +394,7 @@ void HgaReceiver::processSample(uint8_t sample) {
         if (goertzel_.acEnergy(acEnergy)) {
 
             // Idle hang detektálása: az alsó hang nagyobb, mint a felső, és eléri a minimális küszöböt, valamint az AC energia arányát.
-            bool idleToneDetected = low > high && low >= 200 && static_cast<uint32_t>(low) * 5UL >= acEnergy * 40UL;
+            bool idleToneDetected = low > high && low >= 200 && low * 5UL >= acEnergy * 40UL;
             if (idleToneDetected) {
                 if (idleToneTicks_ < HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS) {
                     ++idleToneTicks_;
@@ -414,7 +414,7 @@ void HgaReceiver::processSample(uint8_t sample) {
             // A célhang (idle vagy aktív) teljesítménye (a Goertzel-energia kb. 20-szorosa az ablak négyzetösszegének).
             // A csúcsérték a nagyobbik hang energiája.
             int32_t tonePeak = low > high ? low : high;
-            bool gainChanged = agc_.update(tonePeak > 0 ? (static_cast<uint32_t>(tonePeak) + 10U) / 20U : 0, now);
+            bool gainChanged = agc_.update(tonePeak > 0 ? (tonePeak + 10UL) / 20U : 0, now);
 #ifdef __DEBUG__
             HgaDiagnostics::agc(agc_.gainIndex(), agc_.averageEnergy(), gainChanged);
 #endif
@@ -479,7 +479,9 @@ void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
  * @param now Az aktuális idő milliszekundumban.
  */
 void HgaReceiver::advanceClock(uint32_t now) {
-    while (haveTime_ && static_cast<uint32_t>(now - clockBaseMs_) >= 1000) {
+
+    // Másodpercenkénti órafrissítés
+    while (haveTime_ && now - clockBaseMs_ >= 1000) {
         clockBaseMs_ += 1000;
         hgaAdvanceSecond(clockTime_);
     }
@@ -490,7 +492,7 @@ void HgaReceiver::advanceClock(uint32_t now) {
  * @param now Az aktuális idő milliszekundumban.
  * @return true, ha a vevő szinkronizált, különben false.
  */
-bool HgaReceiver::synced(uint32_t now) const { return haveTime_ && streamHealthy_ && static_cast<uint32_t>(now - lastFrameMs_) < 30000UL && static_cast<uint32_t>(now - lastSignalMs_) < 1000UL; }
+bool HgaReceiver::synced(uint32_t now) const { return haveTime_ && streamHealthy_ && now - lastFrameMs_ < 30000UL && now - lastSignalMs_ < 1000UL; }
 
 uint8_t HgaReceiver::agcGainIndex() const {
 #if HGA_AGC
@@ -500,14 +502,24 @@ uint8_t HgaReceiver::agcGainIndex() const {
 #endif
 }
 
+/**
+ * @brief Az alacsony frekvencia lekérdezése.
+ *
+ * @return Az alacsony frekvencia értéke.
+ */
 uint16_t HgaReceiver::lowFrequency() const {
 #if HGA_AUTO_TUNE
     return autoTuner_.lowFrequency();
 #else
-    return 1900;
+    return HGA_LOW_FREQUENCY_DEFAULT;
 #endif
 }
 
+/**
+ * @brief Ellenőrzi, hogy a hangolás megkezdődött-e.
+ *
+ * @return true, ha a hangolás elkezdődött, különben false.
+ */
 bool HgaReceiver::tuningAttempted() const {
 #if HGA_AUTO_TUNE
     return autoTuner_.attempted();
@@ -516,15 +528,27 @@ bool HgaReceiver::tuningAttempted() const {
 #endif
 }
 
+/**
+ * @brief Ellenőrzi, hogy a hangolás megerősített-e.
+ *
+ * @param now Az aktuális idő milliszekundumban.
+ * @return true, ha a hangolás megerősített, különben false.
+ */
 bool HgaReceiver::tuningConfirmed(uint32_t now) const {
 #if HGA_AUTO_TUNE
-    return autoTuner_.confirmed() && haveTime_ && static_cast<uint32_t>(now - lastFrameMs_) < 30000UL;
+    return autoTuner_.confirmed() && haveTime_ && now - lastFrameMs_ < 30000UL;
 #else
     (void)now;
     return false;
 #endif
 }
 
+/**
+ * @brief Ellenőrzi, hogy a hangolás keresés alatt van-e.
+ *
+ * @param now Az aktuális idő milliszekundumban.
+ * @return true, ha a hangolás keresés alatt van, különben false.
+ */
 bool HgaReceiver::tuningSearching(uint32_t now) const {
 #if HGA_AUTO_TUNE
     return autoTuner_.searching(now, haveTime_, lastFrameMs_);

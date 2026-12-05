@@ -1,6 +1,6 @@
 /**
  * @file HgaDisplay.cpp
- * @brief A Nokia 5110-es kijelző kezelése
+ * @brief A Nokia 5110-eskijelző Kezelése.
  */
 #include <Adafruit_GFX.h>
 #include <Adafruit_PCD8544.h>
@@ -15,50 +15,22 @@
 #include "HgaSampling.h"
 #include "defines.h"
 
-// A kijelző objektuma és inicializálása, a 6, 7 és 4 lábakhoz csatlakoztatjuk.
-static Adafruit_PCD8544 lcd(6, 7, 4);
+// A kijelző objektuma és inicializálása
+// HW SPI-t használunk: az SCLK a PD13-on, van a MOSI a PD11-en. (Az SPI MISO nincs használatban.)
+// A D port 6, 7 és 5 lábakhoz csatlakoztatjuk: PD6 = DC, PD7 = CS, PD5 = RST.
+static Adafruit_PCD8544 lcd(PD6, PD7, PD5);
 
 // A kijelzett SNR hangolható frissítési periódusa.
 #define HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS 1000UL
-#define HGA_DISPLAY_ANTENNA_X (static_cast<uint8_t>(9))
 
-/**
- * @brief Formázza az SNR szöveget a kijelzőre.
- *
- * @param text A formázott szöveg tárolására szolgáló buffer.
- * @param valid Igaz, ha az SNR érték érvényes.
- * @param snrDb A jel-zaj arány dB-ben.
- */
-static void formatSnrText(char *text, bool valid, int8_t snrDb) {
-    *text++ = 'S';
-    *text++ = 'N';
-    *text++ = 'R';
-    *text++ = ':';
-    *text++ = ' ';
-    if (!valid) {
-        text[0] = '-';
-        text[1] = '-';
-        text[2] = ' ';
-        text[3] = 'd';
-        text[4] = 'B';
-        text[5] = '\0';
-        return;
-    }
-    // A jel-zaj arány dB-ben.
-    int16_t magnitude = snrDb;
-    *text++ = magnitude < 0 ? '-' : '+';
-    if (magnitude < 0) {
-        magnitude = -magnitude;
-    }
-    if (magnitude >= 10) {
-        *text++ = static_cast<char>('0' + magnitude / 10);
-    }
-    *text++ = static_cast<char>('0' + magnitude % 10);
-    *text++ = ' ';
-    *text++ = 'd';
-    *text++ = 'B';
-    *text = '\0';
-}
+#define HGA_DISPLAY_ANTENNA_X 9 // Az antenna X koordinátája a kijelzőn.
+
+#define HGA_AGC_LABEL_X 0  // Az AGC-címke X koordinátája a kijelzőn.
+#define HGA_AGC_VALUE_X 16 // Az AGC-fokozat értékének X koordinátája a kijelzőn.
+
+#define HGA_SNR_LABEL_X 43       // Az SNR-címke X koordinátája a kijelzőn.
+#define HGA_SNR_VALUE_END_X 75   // Az SNR-érték jobbra igazításának referencia (dB előtt).
+#define HGA_SNR_UNIT_X 76        // Az SNR-érték "dB" felirat X koordinátája a kijelzőn.
 
 /**
  * @brief Szöveg kiírása a kijelző jobb széléhez igazítva.
@@ -142,21 +114,30 @@ static void drawFooter(bool updateAgc, uint8_t agcGainIndex, bool updateSnr, boo
     lcd.setTextColor(BLACK);
 
     if (updateAgc) {
-        lcd.fillRect(0, 42, 16, 6, WHITE);
-        lcd.setCursor(0, 47);
-        lcd.print('G');
+        lcd.fillRect(HGA_AGC_VALUE_X, 42, 8, 6, WHITE);
+        lcd.setCursor(HGA_AGC_VALUE_X, 47);
         lcd.print(agcGainIndex);
         HgaSampling::service(receiver);
     }
 
     if (updateSnr) {
-        for (uint8_t x = 20; x < 84; x += 8) {
-            lcd.fillRect(x, 42, 8, 6, WHITE);
-            HgaSampling::service(receiver);
+        // Az SNR-érték tartomány törlése (az SNR: felirat után)
+        lcd.fillRect(58, 42, 17, 6, WHITE);
+        HgaSampling::service(receiver);
+        
+        // A jel-zaj arány dB-ben (csak a szám, jobbra igazított az SNR_VALUE_END_X előtt).
+        char snrText[5];
+        if (valid) {
+            snprintf_P(snrText, sizeof(snrText), PSTR("%+d"), snrDb);
+        } else {
+            strcpy_P(snrText, PSTR("--"));
         }
-        char snrText[12];
-        formatSnrText(snrText, valid, snrDb);
-        printRightAligned(snrText, 47);
+        lcd.setCursor(0, 47);
+        int16_t x, y;
+        uint16_t w, h;
+        lcd.getTextBounds(snrText, 0, 0, &x, &y, &w, &h);
+        lcd.setCursor(HGA_SNR_VALUE_END_X - w, 47);
+        lcd.print(snrText);
         HgaSampling::service(receiver);
     }
     lcd.setFont();
@@ -369,7 +350,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     bool idleWhistlePresent = receiver.idleWhistlePresent() && receiver.hasSnrEstimate();
     if (idleWhistlePresent) {
         if (previousIdleWhistle) {
-            snrAccumulatedMs += static_cast<uint32_t>(now - lastSnrSampleMs);
+            snrAccumulatedMs += now - lastSnrSampleMs;
         }
         lastSnrSampleMs = now;
         snrSampleSum += receiver.snrDb();
@@ -379,7 +360,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 
     // Frissítjük az SNR kijelzést, ha szükséges
     if (snrSampleCount > 0 && snrAccumulatedMs >= HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS) {
-        int8_t averagedSnrDb = static_cast<int8_t>(snrSampleSum / snrSampleCount);
+        int8_t averagedSnrDb = snrSampleSum / snrSampleCount;
         snrChanged = snrChanged || !previousSnrValid || previousSnrDb != averagedSnrDb;
         if (snrChanged) {
             previousSnrDb = averagedSnrDb;
@@ -424,7 +405,20 @@ void HgaDisplay::begin() {
 
     lcd.clearDisplay();
     lcd.setFont();
+
+    // Felső vízszintes vonal
     lcd.drawFastHLine(0, 8, 84, BLACK);
+    // Alsó vízszintes vonal
     lcd.drawFastHLine(0, 41, 84, BLACK);
+
+    // Lábléc címkék és egységek megjelenítése
+    lcd.setFont(&Picopixel);
+    lcd.setCursor(HGA_AGC_LABEL_X, 47);
+    lcd.print(F("AGC:"));
+    lcd.setCursor(HGA_SNR_LABEL_X, 47);
+    lcd.print(F("SNR:"));
+    lcd.setCursor(HGA_SNR_UNIT_X, 47);
+    lcd.print(F("dB"));
+    lcd.setFont();
     lcd.display();
 }
