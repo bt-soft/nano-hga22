@@ -32,7 +32,7 @@ bool readVccInVolts(HgaReceiver &receiver, float &volts); // Vcc feszültség m�
 /** @brief Visszaadja és frissíti az ADC-sor csúcsértékét. */
 uint8_t takeQueuePeak();
 
-enum class Phase : uint8_t { OTHER, SAMPLES, SNR, STATUS, TIME, DATE, DIAGNOSTICS, COUNT };
+enum class Phase : uint8_t { OTHER, SAMPLES, SNR, HEADER, TIME, DATE, DIAGNOSTICS, COUNT };
 extern volatile Phase currentPhase;
 
 class PhaseScope {

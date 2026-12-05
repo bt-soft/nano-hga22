@@ -156,10 +156,13 @@ A felső sorban balra az antennaikon jelzi a `Carrier` állapotát (aktív
 vételnél hullámvonalakkal), középen a kör alakú ikon a `Sync` állapotát,
 jobbra pedig a mért Vcc látható; sikertelen feszültségméréskor `ERR`
 jelenik meg. Alatta az idő (`HH:MM` és a jobb oldalon másodperc), majd a
-dátum (`YYYY.MM.DD`) látható. Érvényes idő nélkül az idő helyén
-`--:--`, a dátum helyén kötőjelek jelennek meg. Legalul az `SNR` felirat,
-a becsléshez tartozó csík és a jobb szélhez igazított dB-érték van; ha
-nincs aktív Carrier vagy még nincs becslés, az érték `--dB`.
+dátum (`YYYY.MM.DD`) látható. Az óra és a perc együtt, a másodperc külön,
+a dátum pedig egészében frissül, ha az adott érték megváltozik. Érvényes idő
+nélkül az idő helyén
+`--:--`, a dátum helyén kötőjelek jelennek meg. A vízszintes vonallal
+elválasztott láblécben balra az AGC fokozata (`G0`–`G7`), jobbra az
+`SNR: +0 dB` formátumú érték látható. Az első becslésig `SNR: -- dB`
+jelenik meg.
 
 A `Carrier` a frekvenciaenergia-detektor állapota. A `Sync` akkor aktív,
 ha van elfogadott idő, a jelfolyam állapota egészséges, az utolsó érvényes
@@ -174,17 +177,17 @@ hasonlítja. A becslés csak akkor gyűjt új mintákat, ha legalább 80 ms-ig
 folyamatosan az alacsonyabb frekvencia dominál, vagyis a vevő a táviratok
 közötti sípolást érzékeli. Az SNR kiolvasása és kijelzőfrissítése is erre
 az időszakra korlátozódik; a kijelző a sípolás után az utolsó értéket tartja
-meg. A kijelző 50 ms-onként ellenőrzi a sípolás állapotát. Az exponenciális
+meg. A kijelző 250 ms-onként ellenőrzi a sípolás állapotát. Az exponenciális
 átlagolás mellett a kijelzett érték a frissítések között kiolvasott SNR-ek
 átlaga. A kijelzési periódus az `src/HgaDisplay.cpp` fájlban található
-`SNR_DISPLAY_UPDATE_INTERVAL_MS` konstanssal hangolható; alapértéke 1000 ms.
+`HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS` konstanssal hangolható; alapértéke 1000 ms.
 Az eredmény -20 és +20 dB közé korlátozott.
 A fennmaradó energia a zaj mellett
 interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmazza,
 ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
 sávban, a nyugalmi sípolás alatt mért jel/zavar arányának közelítése. A
 közeli frekvenciájú zavar ettől még nem különíthető el a HGA22-jeltől.
-Az SNR-sáv kirajzolása közben a program részletekben
+Az SNR-szöveg kirajzolása közben a program részletekben
 feldolgozza a várakozó ADC-mintákat, hogy csökkentse a puffer megtelésének
 esélyét.
 
@@ -242,8 +245,8 @@ aktív maradhat.
 
 A kijelzőkönyvtár a sávok és karakterek rajzolásakor sok pixelt dolgoz fel.
 Egy hibakeresési napló 38 puffermegteléséből 33 az SNR kiszámítása vagy
-rajzolása közben történt. Ezért az SNR-sáv törlése és kitöltése kisebb
-darabokban történik, köztük mintafeldolgozással. A státusz-, idő- és
+rajzolása közben történt. Ezért az SNR-szöveg területének törlése kisebb
+darabokban történik, köztük mintafeldolgozással. A fejléc-, idő- és
 dátumrajzolás közben is vannak ilyen hívások. Ezek együttműködési pontok,
 nem felesleges ismétlések: segítenek, hogy rajzolás közben ne gyűljön
 össze túl sok minta. A javítás után a felhasználói próba szerint jobb lett

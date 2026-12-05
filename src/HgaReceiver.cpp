@@ -114,23 +114,6 @@ void HgaReceiver::servicePendingCalibrationSave() {
 }
 
 /**
- * @brief Visszaadja a jel erősségét (a térerőség kijelzésére).
- *
- * @return A jel erőssége 0 és 100 között.
- */
-uint8_t HgaReceiver::signalStrength() const {
-
-    // Ha a jel energiája a küszöb alatt van, a jel erőssége 0.
-    if (signalEnergy_ < HGA_DECODER_ENERGY_THRESHOLD) {
-        return 0;
-    }
-
-    // A Goertzel-energia a jelszint négyzetével arányos; a gyök ezért lineárisabb skálát ad.
-    float strength = sqrtf(static_cast<float>(signalEnergy_)) * 0.1f;
-    return strength >= 100.0f ? 100 : static_cast<uint8_t>(strength + 0.5f);
-}
-
-/**
  * @brief Visszaadja a lekevert jel becsült jel-zaj viszonyát.
  *
  * @return A becsült SNR dB-ben, -20 és +20 dB közé korlátozva.
@@ -302,7 +285,6 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
     // A jel szintjének meghatározása a két frekvencia energiájából.
     int32_t level = low > high ? low : high;
-    signalEnergy_ = level > 0 ? static_cast<uint32_t>(level) : 0;
 
 #ifdef __DEBUG__
     HgaDiagnostics::energy(low, high);
@@ -468,7 +450,6 @@ void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
 #else
     (void)resetTuningScan;
 #endif
-    signalEnergy_ = 0;
     lowReference_ = 0;
     highReference_ = 0;
     referenceTick_ = 0;

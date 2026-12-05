@@ -326,7 +326,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.print(F(" SNR="));
             Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::SNR)]);
             Serial.print(F(" statusz="));
-            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::STATUS)]);
+            Serial.print(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::HEADER)]);
             Serial.print(F(" ido="));
             Serial.println(diagnosticsReport.fullPhases[static_cast<uint8_t>(HgaSampling::Phase::TIME)]);
             break;

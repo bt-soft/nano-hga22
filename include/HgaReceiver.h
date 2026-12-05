@@ -15,7 +15,6 @@
 #endif
 
 #define HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS (static_cast<uint8_t>(8))
-#define HGA_RECEIVER_SNR_STABILITY_THRESHOLD (static_cast<uint8_t>(8))
 
 /**
  * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
@@ -69,12 +68,6 @@ class HgaReceiver {
      * @return Igaz, ha van hordozójel, hamis egyébként.
      */
     bool carrierPresent() const { return receptionPresent_; }
-
-    /**
-     * @brief Visszaadja a vett jel relatív erősségét 0–100-as skálán.
-     * @return A jel erőssége, ahol 0 a nem érzékelhető jel, 100 pedig a skála teteje.
-     */
-    uint8_t signalStrength() const;
 
     /**
      * @brief Visszaadja az aktuális AGC-erősítési fokozatot.
@@ -226,9 +219,6 @@ class HgaReceiver {
     // Jel jelenléte
     bool signalPresent_ = false;
 
-    // A legutóbb mért frekvenciakomponens-energia
-    uint32_t signalEnergy_ = 0;
-
     // Simított jel- és maradékzaj-energia az SNR becsléséhez
     uint32_t snrSignalPower_ = 0;
     uint32_t snrNoisePower_ = 0;
@@ -238,10 +228,6 @@ class HgaReceiver {
     uint8_t idleToneTicks_ = 0;
     bool idleWhistlePresent_ = false;
     
-    // Stabil SNR érték (kevesebb frissítéshez)
-    int8_t lastStableSnrDb_ = -20;
-    uint8_t snrStabilityCounter_ = 0;
-
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;
 
