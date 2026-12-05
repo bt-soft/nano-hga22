@@ -676,8 +676,11 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
   megszakadhat.
 - **Viv=OK/--:** az aktuális vivőjelzés állapota (`OK` vagy `--`). A vivőjelzés
   közeli frekvenciájú zavartól is aktív lehet.
-- **FRM=N/M:** az összes dekóder által össz-fogadott érvényes időtáviratok száma az
-  aktuális másodpercben (**N**) és az akkumulált összeg a bekapcsolás óta (**M**).
+- **FRM=N/M:** az óra vételekének száma az aktuális másodpercben (**N**) és az
+  akkumulált összeg a bekapcsolás óta (**M**). Ha több dekóder egyidejűleg vette
+  ugyanazt az időt, az **N** és **M** csak eggyel nő, mert az óra csak egyszer
+  frissül. A **DEC** számlálók viszont mutatják, hogy melyik dekóder(ek) járult(ak)
+  hozzá a vételhez, ezek külön növekednek, ha több dekóder is közreműködött.
 - **DEC=I:M C:M E:M:** az egyes dekóderek akkumulált teljesítménye a bekapcsolás óta:
   - **I** (Inverted/Fordított): fordított bitrendű dekóder által elfogadott táviratok
   - **C** (Compensated/Kompenzált): kompenzált dekóder által elfogadott táviratok
