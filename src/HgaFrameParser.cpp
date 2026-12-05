@@ -1,10 +1,22 @@
+/**
+ * @file HgaFrameParser.cpp
+ * @brief HGA keretparszoló.
+ */
+
 #include "HgaFrameParser.h"
 
+/**
+ * @brief A bejövő bájt feldolgozása és a keret összegyűjtése.
+ *
+ * @param b A bejövő bájt.
+ * @param time Az időadatok tárolására szolgáló változó.
+ * @param now Az aktuális idő milliszekundumban.
+ * @return Igaz, ha egy érvényes keret összegyűlt.
+ */
 bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
     // Ha két másodpercig nem érkezett bájt, a részben összegyűjtött keretet eldobjuk.
-    if ((used_ != 0 || discardRemaining_ != 0) &&
-        now - lastByteMs_ >= 2000UL) {
+    if ((used_ != 0 || discardRemaining_ != 0) && now - lastByteMs_ >= 2000UL) {
         reset();
     }
 

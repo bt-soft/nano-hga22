@@ -441,13 +441,17 @@ void HgaDisplay::begin() {
     lcd.setTextSize(2);
     lcd.setCursor(5, 5);
     lcd.print(F("HGA22"));
+
     lcd.setTextSize(1);
-    lcd.setCursor(27, 29);
+
+    lcd.setCursor(14, 27);
+    lcd.print(F("EFR time"));
+
+    lcd.setCursor(27, 39);
     lcd.print(F("receiver"));
+
     lcd.display();
-
     delay(3000); // Várunk a splash screen eltűntetésével
-
     lcd.clearDisplay();
     lcd.setFont();
 

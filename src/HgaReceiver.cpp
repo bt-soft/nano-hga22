@@ -1,6 +1,7 @@
 /**
  * @file HgaReceiver.cpp
  * @brief A vevő és az EFR idő dekóderek kezelése.
+ *
  * (IEC 60870-5-1 FT1.2 időjel dekódolás)
  * https://infosys.beckhoff.com/english.php?content=../content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html&id=
  * https://k183.bake-neko.net/ji3bnb/pdf/teleswitch_document_004.pdf

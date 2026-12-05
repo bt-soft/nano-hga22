@@ -1,3 +1,7 @@
+/**
+ * @file HgaSerialDecoder.cpp
+ * @brief HGA soros dekóder.
+ */
 #include "HgaSerialDecoder.h"
 
 /**

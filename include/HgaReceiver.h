@@ -1,4 +1,3 @@
-
 /**
  * @file HgaReceiver.h
  * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
@@ -227,7 +226,7 @@ class HgaReceiver {
     // Az alacsonyabb frekvenciájú, táviratok közötti sípolás felismerése.
     uint8_t idleToneTicks_ = 0;
     bool idleWhistlePresent_ = false;
-    
+
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;
 

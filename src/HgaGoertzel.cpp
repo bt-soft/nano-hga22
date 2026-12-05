@@ -1,3 +1,7 @@
+/**
+ * @file HgaGoertzel.cpp
+ * @brief HGA Goertzel algoritmus.
+ */
 #include "HgaGoertzel.h"
 
 #if HGA_AUTO_TUNE || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS

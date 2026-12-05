@@ -1,4 +1,3 @@
-
 /**
  * @file HgaSampling.h
  * @brief Az ADC és az időzítők hardveres kezelése.

@@ -1,6 +1,6 @@
 /**
  * @file main.cpp
- * @brief A HGA22-vevő
+ * @brief HGA22-vevő
  */
 #include <Arduino.h>
 

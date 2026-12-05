@@ -1,5 +1,15 @@
+/**
+ * @file HgaTime.cpp
+ * @brief HGA időkezelés.
+ */
 #include "HgaTime.h"
 
+/**
+ * @brief Visszaadja a hónap napjainak számát a megadott év és hónap alapján.
+ * @param year Az év.
+ * @param month A hónap.
+ * @return A hónap napjainak száma.
+ */
 uint8_t hgaDaysInMonth(uint16_t year, uint8_t month) {
     // A hónap napjainak számát tároló tömb, szökőév figyelembevétele nélkül
     static const uint8_t days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -13,6 +23,10 @@ uint8_t hgaDaysInMonth(uint16_t year, uint8_t month) {
     return days[month - 1] + (month == 2 && hgaLeapYear(year));
 }
 
+/**
+ * @brief Egy másodperc hozzáadása az időhöz.
+ * @param t Az időadatokat tartalmazó struktúra.
+ */
 void hgaAdvanceSecond(HgaTime &t) {
     // Egy másodperc hozzáadása az időhöz, kezelve a naptári átlépéseket.
     if (++t.second < 60) {
