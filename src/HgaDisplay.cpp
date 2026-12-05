@@ -28,7 +28,7 @@ static Adafruit_PCD8544 lcd(PD6, PD7, PD5);
 #define HGA_AGC_LABEL_X 0  // Az AGC-címke X koordinátája a kijelzőn.
 #define HGA_AGC_VALUE_X 16 // Az AGC-fokozat értékének X koordinátája a kijelzőn.
 
-#define HGA_SNR_LABEL_X 43       // Az SNR-címke X koordinátája a kijelzőn.
+#define HGA_SNR_LABEL_X 48       // Az SNR-címke X koordinátája a kijelzőn.
 #define HGA_SNR_VALUE_END_X 75   // Az SNR-érték jobbra igazításának referencia (dB előtt).
 #define HGA_SNR_UNIT_X 76        // Az SNR-érték "dB" felirat X koordinátája a kijelzőn.
 
@@ -122,7 +122,7 @@ static void drawFooter(bool updateAgc, uint8_t agcGainIndex, bool updateSnr, boo
 
     if (updateSnr) {
         // Az SNR-érték tartomány törlése (az SNR: felirat után)
-        lcd.fillRect(58, 42, 17, 6, WHITE);
+        lcd.fillRect(63, 42, 12, 6, WHITE);
         HgaSampling::service(receiver);
         
         // A jel-zaj arány dB-ben (csak a szám, jobbra igazított az SNR_VALUE_END_X előtt).
