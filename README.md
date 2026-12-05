@@ -424,8 +424,10 @@ mintavételi órajel eltérését is elhanyagolja. A napló alapján a ténylege
 A dekódolás előtt a program megnézi a két energia közül a nagyobbat.
 Ha ez eléri a `HGA_DECODER_ENERGY_THRESHOLD` értékét, a program az
 energiákból új frekvenciadöntést készít. A küszöb a
-[defines.h](include/defines.h) fájlban jelenleg **100**, relatív
-Goertzel-energiaegységben, nem 100 volt vagy 100 százalék.
+[defines.h](include/defines.h) fájlban jelenleg **20**, relatív
+Goertzel-energiaegységben, nem 20 volt vagy 20 százalék. Ez a kisebb küszöb
+a dekódereket érzékenyebbé teszi, ami gyengébb jelnél vagy zavaros
+körülmények között segít az időtáviratok dekódolásában.
 
 Ha a nagyobb energia ez alatt van, a vevő legfeljebb két egymást követő
 ablakon keresztül megtartja az előző döntéseket. Ez rövid jelgyengüléseken
@@ -666,6 +668,8 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
   keletkezik, és nem kalibrált jelszint.
 - **AC=N:** az ablak teljes váltakozó energiája az időszakban (nem kalibrált érték). Az AC
   energia és az FSK energiák aránya a vivőjelzés és az üresjárati sípolás detektálásában használt.
+  Az AC energia szintje jellemzi az összeséges jel intenzitását; alacsony AC érték zavaros
+  vagy gyenge vételre utalhat.
 - **OVF=N:** a mintavesztési (túlcsordulási) események száma az aktuális másodpercben, nem az
   elveszett minták darabszáma. Túlcsorduláskor a firmware eldobja a függő mintákat
   és visszaállítja a dekóderállapotokat, ezért az éppen folyamatban lévő távirat
