@@ -14,6 +14,7 @@ namespace HgaDiagnostics {
 struct Diagnostics {
     int32_t lowMax;
     int32_t highMax;
+    uint32_t acEnergyMax;
     uint16_t frames;
     uint16_t overflows;
     uint8_t agcIndex;
@@ -56,10 +57,12 @@ void sample(uint8_t value) {
  * @brief Az alacsony és magas energia értékek frissítése a diagnosztikai információkban.
  * @param low Az alacsony energia érték.
  * @param high A magas energia érték.
+ * @param acEnergy Az ablak teljes váltakozó energiája.
  */
-void energy(int32_t low, int32_t high) {
+void energy(int32_t low, int32_t high, uint32_t acEnergy) {
     diagnostics.lowMax = max(diagnostics.lowMax, low);
     diagnostics.highMax = max(diagnostics.highMax, high);
+    diagnostics.acEnergyMax = max(diagnostics.acEnergyMax, acEnergy);
 }
 
 /**
@@ -125,6 +128,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         // Reset
         diagnostics.lowMax = 0;
         diagnostics.highMax = 0;
+        diagnostics.acEnergyMax = 0;
         diagnostics.frames = 0;
         diagnostics.overflows = 0;
         diagnostics.adcMin = 255;
@@ -144,6 +148,9 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         Serial.print(diagnosticsReport.lowMax);
         Serial.print(F("/"));
         Serial.print(diagnosticsReport.highMax);
+
+        Serial.print(F(" AC="));
+        Serial.print(diagnosticsReport.acEnergyMax);
 
         Serial.print(F(" OVF="));
         Serial.print(diagnosticsReport.overflows);

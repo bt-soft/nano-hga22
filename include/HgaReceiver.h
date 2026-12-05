@@ -130,9 +130,10 @@ class HgaReceiver {
      * @brief Feldolgozza az energiát a vevő számára.
      * @param low Az alacsony frekvenciájú komponens energiája.
      * @param high A magas frekvenciájú komponens energiája.
+     * @param acEnergy Az ablak teljes váltakozó energiája.
      * @param now Az aktuális idő milliszekundumban.
      */
-    void processEnergy(int32_t low, int32_t high, uint32_t now);
+    void processEnergy(int32_t low, int32_t high, uint32_t acEnergy, uint32_t now);
 
     /**
      * @brief Frissíti a lekevert jel SNR-becslését.

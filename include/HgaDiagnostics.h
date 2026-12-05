@@ -24,8 +24,9 @@ void sample(uint8_t value);
  * @brief Rögzíti a célfrekvenciák energiáját.
  * @param low Az alsó frekvencia energiája.
  * @param high A felső frekvencia energiája.
+ * @param acEnergy Az ablak teljes váltakozó energiája.
  */
-void energy(int32_t low, int32_t high);
+void energy(int32_t low, int32_t high, uint32_t acEnergy);
 void agc(uint8_t gainIndex);
 void overflow();
 void decoded(HgaDecoderKind kind, HgaDecodeResult result);

@@ -26,7 +26,7 @@ bool HgaCarrierDetector::push(int32_t low, int32_t high, uint32_t acEnergy) {
     int32_t peak = low > high ? low : high;
 
     // A vételjelzéshez a csúcsértéket és a teljes ablak váltakozó energiáját hasonlítjuk össze.
-    bool detected = peak >= 200 && peak * 5UL >= acEnergy * 40UL;
+    bool detected = peak >= 200 && peak * 10UL >= acEnergy * 25UL;
 
     // A vételjelzéshez a csúcsértéket és a teljes ablak váltakozó energiáját hasonlítjuk össze.
     if (detected) {

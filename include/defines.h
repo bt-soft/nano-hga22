@@ -11,7 +11,7 @@
 
 // A gyengébb jelhez (pl. egy áthangolt  DCF-77 antennához)
 // kísérletileg beállított Goertzel-energiaküszöb a gyengébb jelhez.
-#define HGA_DECODER_ENERGY_THRESHOLD 30L
+#define HGA_DECODER_ENERGY_THRESHOLD 20L
 
 // Az automatikus hangoló normalizált csúcspontszámának küszöbe.
 // Kisebb értékkel gyengébb jel is frekvenciajelöltté válhat.

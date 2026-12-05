@@ -650,7 +650,7 @@ A diagnosztikai kimeneti formátum egy kompakt, **egy sor/másodperc** az
 alábbi formában:
 
 ```
-AGC=5 ADC=50-200 FSK=4500/3200 OVF=2 Viv=OK FRM=42/1337 DEC=I:105 C:142 E:128
+AGC=5 ADC=50-200 FSK=4500/3200 AC=1800000 OVF=2 Viv=OK FRM=42/1337 DEC=I:105 C:142 E:128
 ```
 
 Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
@@ -664,6 +664,8 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
 - **FSK=alsó/felső:** az aktuális célfrekvenciákra hangolt Goertzel-szűrők legnagyobb
   relatív energiája az időszakban. A két maximum nem feltétlenül ugyanabban az ablakban
   keletkezik, és nem kalibrált jelszint.
+- **AC=N:** az ablak teljes váltakozó energiája az időszakban (nem kalibrált érték). Az AC
+  energia és az FSK energiák aránya a vivőjelzés és az üresjárati sípolás detektálásában használt.
 - **OVF=N:** a mintavesztési (túlcsordulási) események száma az aktuális másodpercben, nem az
   elveszett minták darabszáma. Túlcsorduláskor a firmware eldobja a függő mintákat
   és visszaállítja a dekóderállapotokat, ezért az éppen folyamatban lévő távirat

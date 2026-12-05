@@ -196,8 +196,8 @@ void HgaReceiver::updateReferences(int32_t low, int32_t high) {
     // Minden 64. frissítésnél (kb. 80 ms) csökkentjük a csúcsokat. Ez biztosítja a lassú csökkenést.
     if (++referenceTick_ >= 64) {
         referenceTick_ = 0;
-        lowReference_ -= (lowReference_ >> 9) + (lowReference_ > 0 ? 1 : 0);
-        highReference_ -= (highReference_ >> 9) + (highReference_ > 0 ? 1 : 0);
+        lowReference_ -= (lowReference_ >> 8) + (lowReference_ > 0 ? 1 : 0);
+        highReference_ -= (highReference_ >> 8) + (highReference_ > 0 ? 1 : 0);
     }
 }
 
@@ -214,7 +214,7 @@ void HgaReceiver::updateReferences(int32_t low, int32_t high) {
 bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
     // Ha a csúcsszintek még nem értek el egy minimális értéket, a rögzített kompenzált szabályt használjuk.
     if (lowReference_ < HGA_RECEIVER_MIN_REFERENCE || highReference_ < HGA_RECEIVER_MIN_REFERENCE) {
-        return high > low - low / 3;
+        return high > low - low / 2;
     }
 
     // A szorzatok 32 biten maradnak: a >> 5 után 2·10^6-ig biztonságosan elférnek.
@@ -280,15 +280,18 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
  *
  * @param low Az alacsony frekvenciájú komponens energiája.
  * @param high A magas frekvenciájú komponens energiája.
+ * @param acEnergy Az ablak teljes váltakozó energiája (0, ha nem elérhető).
  * @param now Az aktuális idő milliszekundumban.
  */
-void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
+void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, uint32_t now) {
 
     // A jel szintjének meghatározása a két frekvencia energiájából.
     int32_t level = low > high ? low : high;
 
 #ifdef __DEBUG__
-    HgaDiagnostics::energy(low, high);
+    if (acEnergy > 0) {
+        HgaDiagnostics::energy(low, high, acEnergy);
+    }
 #endif
 
     bool highDecision, compensatedDecision, adaptiveDecisionValue;
@@ -343,8 +346,8 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
         lastAdaptiveDecision_ = adaptiveDecisionValue;
     }
 
-    // Inverted Dekóder meghajtása
-    feedDecoder(inverted_, !highDecision, now);
+    // Inverted Dekóder meghajtása (adaptív döntéssel, megfordítva)
+    feedDecoder(inverted_, !adaptiveDecisionValue, now);
 
     // Kompenzált Dekóder meghajtása (adaptív döntéssel)
     feedDecoder(compensated_, !adaptiveDecisionValue, now);
@@ -418,6 +421,7 @@ void HgaReceiver::processSample(uint8_t sample) {
             bool gainChanged = agc_.update(tonePeak > 0 ? (tonePeak + 10UL) / 20U : 0, now);
 #ifdef __DEBUG__
             HgaDiagnostics::agc(agc_.gainIndex());
+            HgaDiagnostics::energy(low, high, acEnergy);
 #endif
             // Az erősítésváltás tranziense miatt a Goertzel-ablakot eldobjuk, a csúcsszintek pedig az új erősítéshez tartoznak.
             if (gainChanged) {
@@ -425,12 +429,16 @@ void HgaReceiver::processSample(uint8_t sample) {
                 lowReference_ = 0;
                 highReference_ = 0;
             }
+#else
+#ifdef __DEBUG__
+            HgaDiagnostics::energy(low, high, acEnergy);
+#endif
 #endif
         }
     }
 
     // Goetzel energia feldolgozása
-    processEnergy(low, high, now);
+    processEnergy(low, high, 0, now);
 }
 
 /**
