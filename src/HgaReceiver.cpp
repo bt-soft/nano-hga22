@@ -265,7 +265,7 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
 
 #ifdef __DEBUG__
     if (result != HgaDecodeResult::NONE) {
-        HgaDiagnostics::decoded(decoder.kind(), result, byteValue);
+        HgaDiagnostics::decoded(decoder.kind(), result);
     }
 #endif
 
@@ -417,7 +417,7 @@ void HgaReceiver::processSample(uint8_t sample) {
             int32_t tonePeak = low > high ? low : high;
             bool gainChanged = agc_.update(tonePeak > 0 ? (tonePeak + 10UL) / 20U : 0, now);
 #ifdef __DEBUG__
-            HgaDiagnostics::agc(agc_.gainIndex(), agc_.averageEnergy(), gainChanged);
+            HgaDiagnostics::agc(agc_.gainIndex());
 #endif
             // Az erősítésváltás tranziense miatt a Goertzel-ablakot eldobjuk, a csúcsszintek pedig az új erősítéshez tartoznak.
             if (gainChanged) {
@@ -425,10 +425,6 @@ void HgaReceiver::processSample(uint8_t sample) {
                 lowReference_ = 0;
                 highReference_ = 0;
             }
-#endif
-
-#ifdef __DEBUG__
-            HgaDiagnostics::acEnergy(acEnergy);
 #endif
         }
     }

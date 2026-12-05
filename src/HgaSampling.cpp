@@ -124,7 +124,7 @@ void HgaSampling::service(HgaReceiver &receiver) {
             adcOverflow = 0;
         }
 #ifdef __DEBUG__
-        HgaDiagnostics::overflow((overflow & HGA_ADC_OVERFLOW_FULL) != 0, (overflow & HGA_ADC_OVERFLOW_BUSY) != 0, fullPhase);
+        HgaDiagnostics::overflow();
 #else
         (void)overflow;
 #endif
