@@ -114,7 +114,20 @@ L1/C1/C4 antenna-kör
   kell. A kondenzátor hatását elhanyagolva, Vref-et váltakozóáramú földnek
   tekintve az erősítés közelítőleg 2,0 / 3,0 / 4,1 / 5,1 / 6,7 / 7,7 /
   8,8 / 9,8× (6,0–19,9 dB). A tényleges erősítés frekvenciafüggő és
-  mérendő. A szabályozás a lehető legkisebb erősítésre törekszik:
+  mérendő.
+
+  | Fokozat | Aktív lábak | Eredő ellenállás | Erősítés (×) | Erősítés (dB) |
+  |---------|-------------|------------------|--------------|---------------|
+  | 0 | Nincs | ∞ | 2,0 | 6,0 |
+  | 1 | D2 (47kΩ) | 47,0 kΩ | 3,0 | 9,5 |
+  | 2 | D3 (22kΩ) | 22,0 kΩ | 4,1 | 12,3 |
+  | 3 | D2 + D3 | 15,0 kΩ | 5,1 | 14,2 |
+  | 4 | D4 (10kΩ) | 10,0 kΩ | 6,7 | 16,5 |
+  | 5 | D2 + D4 | 8,25 kΩ | 7,7 | 17,7 |
+  | 6 | D3 + D4 | 6,88 kΩ | 8,8 | 18,9 |
+  | 7 | D2 + D3 + D4 | 6,0 kΩ | 9,8 | 19,8 |
+
+  A szabályozás a lehető legkisebb erősítésre törekszik:
   a célhang teljesítménye (`HGA_AGC_LOW_ENERGY` / `HGA_AGC_HIGH_ENERGY`,
   a `defines.h`-ban) alapján az alsó határ alatt kb. 2 s után növeli,
   a felső fölött kb. 0,6 s után csökkenti az erősítést. A célhang az
