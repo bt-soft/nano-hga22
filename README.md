@@ -384,6 +384,13 @@ alapértéke `1`. A `HGA_TUNER_FORCE_SEARCH` alapértéke `0`. A
 alapértéke `256`. Csökkentésével gyengébb hang is frekvenciajelöltté válhat;
 a dekóder energiaküszöbét ez nem változtatja.
 
+Az `HGA_DECODER_ENERGY_THRESHOLD` alapértéke `20`, amely az inverz és
+kompenzált dekóderek érzékenységét adja meg. Az `HGA_ADAPTIVE_RELAXATION_PERCENT`
+alapértéke `90` (10% lazítás), amely az adaptív döntés könnyebben azonosítja
+a magasabb frekvenciát. Nagyobb érték = szigorúbb, kisebb érték = lazább
+döntés. Erős jelszintnél (alacsony AGC) az alacsonyabb érték segít az inverz
+és kompenzált dekódereknek.
+
 #### Vételi próba két Nanóval
 
 Egy megépített vevőn, két különböző Nanóval végzett próbában:
