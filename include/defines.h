@@ -19,7 +19,7 @@
 // 0 = teljesen lazított (csak rögzített kompenzált döntést használ),
 // 100 = eredeti adaptív döntés (nincs lazítás).
 // Javasolt: 85-95 (8-15% lazítás).
-#define HGA_ADAPTIVE_RELAXATION_PERCENT 90
+#define HGA_ADAPTIVE_RELAXATION_PERCENT 95
 
 // Az automatikus hangoló normalizált csúcspontszámának küszöbe.
 // Kisebb értékkel gyengébb jel is frekvenciajelöltté válhat.
@@ -27,14 +27,25 @@
 
 // Automatikus Goertzel-hangolás: az egyes Nano-példányok és az analóg alkatrészek
 // eltérései miatt a használható frekvenciapár készülékenként eltérhet. A hangolást
-// csak egy érvényes időtávirat igazolja; az igazolt alsó frekvencia EEPROM-ba kerül.
+// csak egy érvényes időtávirat erősíti meg; az így megerősített alsó frekvencia EEPROM-ba kerül.
 //
-// A HGA_AUTO_TUNE 0 esetén a lenti alapértelmezett frekvenciapár marad rögzítve.
+// A HGA_AUTO_TUNE 0 esetén a HGA_LOW_FREQUENCY_DEFAULT és HGA_HIGH_FREQUENCY_OFFSET_DEFAULT-al
+// számolt felső frekvenciapár marad rögzítve.
 #ifndef HGA_AUTO_TUNE
 #define HGA_AUTO_TUNE 1
 #endif
 
-// 1 esetén az indulás figyelmen kívül hagyja az EEPROM-hangolást, és új keresést indít.
+// Az alapértelmezett HGA22 alsó/nyugalmi frekvencia (Hz)
+#define HGA_LOW_FREQUENCY_DEFAULT 1900
+
+// Az alapértelmezett HGA22 frekvenciaeltolás (Hz)
+#define HGA_HIGH_FREQUENCY_OFFSET_DEFAULT 340
+
+// Az alapértelmezett HGA22 felső frekvencia (Hz)
+// #define HGA_HIGH_FREQUENCY_DEFAULT (HGA_LOW_FREQUENCY_DEFAULT + HGA_HIGH_FREQUENCY_OFFSET_DEFAULT)
+
+// Ha új Nanót használsz akkor érdemes a HGA_TUNER_FORCE_SEARCH-t 1-re állítani az első indításkor.
+// 1 esetén az indulás figyelmen kívül hagyja az esetlegesen az EEPROM-ba mentett frekvenciahangolást, és új keresést indít.
 // Új érvényes távirat után az új frekvenciát elmenti; utána állítsd vissza 0-ra.
 #ifndef HGA_TUNER_FORCE_SEARCH
 #define HGA_TUNER_FORCE_SEARCH 0
@@ -61,12 +72,3 @@
 
 // A kijelző frissítésének intervalluma (ms)
 #define HGA_DISPLAY_REFRESH_INTERVAL_MS (500UL)
-
-// Az alapértelmezett HGA22 alsó/nyugalmi frekvencia (Hz)
-#define HGA_LOW_FREQUENCY_DEFAULT 1900
-
-// Az alapértelmezett HGA22 frekvenciaeltolás (Hz)
-#define HGA_HIGH_FREQUENCY_OFFSET_DEFAULT 340
-
-// Az alapértelmezett HGA22 felső frekvencia (Hz)
-// #define HGA_HIGH_FREQUENCY_DEFAULT (HGA_LOW_FREQUENCY_DEFAULT + HGA_HIGH_FREQUENCY_OFFSET_DEFAULT)
