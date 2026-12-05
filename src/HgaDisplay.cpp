@@ -28,9 +28,9 @@ static Adafruit_PCD8544 lcd(PD6, PD7, PD5);
 #define HGA_AGC_LABEL_X 0  // Az AGC-címke X koordinátája a kijelzőn.
 #define HGA_AGC_VALUE_X 16 // Az AGC-fokozat értékének X koordinátája a kijelzőn.
 
-#define HGA_SNR_LABEL_X 48       // Az SNR-címke X koordinátája a kijelzőn.
-#define HGA_SNR_VALUE_END_X 75   // Az SNR-érték jobbra igazításának referencia (dB előtt).
-#define HGA_SNR_UNIT_X 76        // Az SNR-érték "dB" felirat X koordinátája a kijelzőn.
+#define HGA_SNR_LABEL_X 48     // Az SNR-címke X koordinátája a kijelzőn.
+#define HGA_SNR_VALUE_END_X 75 // Az SNR-érték jobbra igazításának referencia (dB előtt).
+#define HGA_SNR_UNIT_X 76      // Az SNR-érték "dB" felirat X koordinátája a kijelzőn.
 
 /**
  * @brief Szöveg kiírása a kijelző jobb széléhez igazítva.
@@ -48,50 +48,40 @@ static void printRightAligned(const char *text, int16_t baseline) {
     lcd.print(text);
 }
 
+static const unsigned char PROGMEM icon_with_carrier[] = {
+  0x48, 0x12,
+  0x91, 0x89,
+  0xA3, 0xC5,
+  0xA1, 0x85,
+  0x91, 0x89,
+  0x49, 0x92,
+  0x03, 0xC0
+};
+
+static const unsigned char PROGMEM icon_no_carrier[] = {
+  0x00, 0x00,
+  0x00, 0x00,
+  0x00, 0x00,
+  0x00, 0x00,
+  0x00, 0x00,
+  0x00, 0x00,
+  0x03, 0xC0
+};
+
 /**
  * @brief Kirajzolja a vivőjelző ikont a kijelzőre.
- * Ha nincs vivőjel, akkor nincs hullám az antenna körül.
+ * Ha nincs vivőjel, akkor csak az antenna alapja látható.
  *
  * @param carrierPresent Igaz, ha vivő érzékelhető.
  */
 static void drawCarrierIcon(bool carrierPresent) {
     lcd.fillRect(0, 0, 16, 7, WHITE);
-
-    // Antenna rajzolása a fejléc bal oldalán.
-    lcd.drawFastVLine(HGA_DISPLAY_ANTENNA_X, 3, 4, BLACK);
-    lcd.drawFastHLine(6, 6, 7, BLACK);
-    lcd.drawPixel(HGA_DISPLAY_ANTENNA_X, 2, BLACK);
-
-    // Ha nincs vivőjel, akkor nem rajzoljuk ki a hullámokat az antenna körül.
-    if (!carrierPresent) {
-        return;
+    
+    if (carrierPresent) {
+        lcd.drawBitmap(0, 0, icon_with_carrier, 16, 7, BLACK);
+    } else {
+        lcd.drawBitmap(0, 0, icon_no_carrier, 16, 7, BLACK);
     }
-
-    // Hullám az antenna körül, a bal oldalra
-    lcd.drawPixel(7, 2, BLACK);
-    lcd.drawPixel(6, 3, BLACK);
-    lcd.drawPixel(5, 4, BLACK);
-    lcd.drawPixel(6, 5, BLACK);
-
-    // hullám az antenna körül, a jobb oldalra
-    lcd.drawPixel(11, 2, BLACK);
-    lcd.drawPixel(12, 3, BLACK);
-    lcd.drawPixel(13, 4, BLACK);
-    lcd.drawPixel(12, 5, BLACK);
-
-    // hullám az antenna körül, a bal oldalra feljebb
-    lcd.drawPixel(5, 1, BLACK);
-    lcd.drawPixel(4, 2, BLACK);
-    lcd.drawPixel(3, 3, BLACK);
-    lcd.drawPixel(3, 4, BLACK);
-    lcd.drawPixel(4, 5, BLACK);
-
-    // hullám az antenna körül, a jobb oldalra feljebb
-    lcd.drawPixel(13, 1, BLACK);
-    lcd.drawPixel(14, 2, BLACK);
-    lcd.drawPixel(15, 3, BLACK);
-    lcd.drawPixel(15, 4, BLACK);
-    lcd.drawPixel(14, 5, BLACK);
 }
 
 /**
@@ -113,18 +103,22 @@ static void drawFooter(bool updateAgc, uint8_t agcGainIndex, bool updateSnr, boo
     lcd.setFont(&Picopixel);
     lcd.setTextColor(BLACK);
 
+    // AGC frissítése a láblécen
     if (updateAgc) {
         lcd.fillRect(HGA_AGC_VALUE_X, 42, 8, 6, WHITE);
         lcd.setCursor(HGA_AGC_VALUE_X, 47);
         lcd.print(agcGainIndex);
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
+    // SNR frissítése a láblécen
     if (updateSnr) {
         // Az SNR-érték tartomány törlése (az SNR: felirat után)
         lcd.fillRect(63, 42, 12, 6, WHITE);
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
-        
+
         // A jel-zaj arány dB-ben (csak a szám, jobbra igazított az SNR_VALUE_END_X előtt).
         char snrText[5];
         if (valid) {
@@ -132,14 +126,18 @@ static void drawFooter(bool updateAgc, uint8_t agcGainIndex, bool updateSnr, boo
         } else {
             strcpy_P(snrText, PSTR("--"));
         }
+
         lcd.setCursor(0, 47);
         int16_t x, y;
         uint16_t w, h;
         lcd.getTextBounds(snrText, 0, 0, &x, &y, &w, &h);
         lcd.setCursor(HGA_SNR_VALUE_END_X - w, 47);
         lcd.print(snrText);
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
+
     lcd.setFont();
     lcd.display();
 }
@@ -160,14 +158,15 @@ static void drawHeader(bool carrierPresent, bool synced, bool updateCarrier, boo
     lcd.setTextSize(1);
     lcd.setFont(&Picopixel);
 
-    // Vivőjelzés frissítése a kijelzőn
+    // Vivőjelzés frissítése a kijelzőn - az antennának rajzolunk jelzést
     if (updateCarrier) {
         drawCarrierIcon(carrierPresent);
-        // Mintavételezés feldolgozása a vivőjelzés rajzolása után
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
-    // Szinkronjelzés frissítése a kijelzőn
+    // Szinkronjelzés frissítése a kijelzőn - az órának rajzolunk mutatókat (óra-szerű jelzés)
     if (updateSync) {
         lcd.fillRect(27, 0, 18, 7, WHITE);
         lcd.drawCircle(36, 3, 3, BLACK);
@@ -175,7 +174,8 @@ static void drawHeader(bool carrierPresent, bool synced, bool updateCarrier, boo
             lcd.drawFastVLine(36, 1, 3, BLACK);
             lcd.drawFastHLine(36, 3, 3, BLACK);
         }
-        // Mintavételezés feldolgozása a szinkronjelzés rajzolása után
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
@@ -191,7 +191,8 @@ static void drawHeader(bool carrierPresent, bool synced, bool updateCarrier, boo
         } else {
             printRightAligned("ERR", 5);
         }
-        // Mintavételezés feldolgozása a tápfeszültség rajzolása után
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
@@ -221,13 +222,19 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
         lcd.setCursor(0, 13);
         char digits[8] = "--:--";
         if (valid) {
+            // Alőállítjuk a számjegyeket a formátumnak megfelelően
             snprintf_P(digits, sizeof(digits), PSTR("%02u:%02u"), static_cast<unsigned int>(time.hour), static_cast<unsigned int>(time.minute));
+
+            // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);
         }
 
-        // Mintavételezés feldolgozása az óra és perc rajzolása közben
+        // Kirajzoljuk az órát és percet a kijelzőn
         for (const char *digit = digits; *digit; ++digit) {
+            // Kirajzoljuk az aktuális számjegyet
             lcd.write(*digit);
+
+            // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);
         }
     }
@@ -236,15 +243,22 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
     if (updateSeconds) {
         char digits[4] = "--";
         if (valid) {
+            // Alőállítjuk a számjegyeket a formátumnak megfelelően
             snprintf_P(digits, sizeof(digits), PSTR("%02u"), static_cast<unsigned int>(time.second));
+
+            // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);
         }
         lcd.setTextSize(1);
         lcd.setTextColor(BLACK, WHITE);
         lcd.setCursor(64, 20);
         lcd.write(':');
+
+        // Kirajzoljuk másodpercet a kijelzőn
         for (const char *digit = digits; *digit; ++digit) {
             lcd.write(*digit);
+
+            // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);
         }
     }
@@ -269,12 +283,17 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
 
     char dateText[14] = "----.--.--";
     if (valid) {
+        // Formázzuk a dátumot a megfelelő formátumban
         snprintf_P(dateText, sizeof(dateText), PSTR("%04u.%02u.%02u"), static_cast<unsigned int>(time.year), static_cast<unsigned int>(time.month), static_cast<unsigned int>(time.day));
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
+    // Kirajzoljuk a dátumot a kijelzőn
     for (const char *character = dateText; *character; ++character) {
         lcd.write(*character);
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
     lcd.display();
@@ -286,27 +305,37 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
  */
 void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool vccValid) {
 
+    // Aktuális állapot lekérése a vevőtől
     HgaTime shownTime = receiver.time();
     bool showTime = receiver.hasTime();
     bool carrierPresent = receiver.carrierPresent();
     bool synced = receiver.synced(now);
     uint8_t agcGainIndex = receiver.agcGainIndex();
+
+    // Korábbi állapotok tárolása a fejléc frissítéséhez
     static bool headerInitialized = false;
     static bool previousCarrier = false;
     static bool previousSync = false;
     static bool previousVccValid = false;
     static float previousVccVolts = 0.0f;
 
-    // Ellenőrizzük, hogy a vivőjelzés, a szinkronjelzés vagy a feszültség változott-e
+    // Megállíptjuk, hogy mi  változott a fejlécben
     bool carrierChanged = !headerInitialized || previousCarrier != carrierPresent;
     bool syncChanged = !headerInitialized || previousSync != synced;
     bool voltageChanged = !headerInitialized || previousVccValid != vccValid || (vccValid && previousVccVolts != vccVolts);
 
     // Változás esetén csak az érintett fejléc-területeket frissítjük
     if (carrierChanged || syncChanged || voltageChanged) {
+
+        // Kirajzoljuk a fejlécet a változásoknak megfelelően
         drawHeader(carrierPresent, synced, carrierChanged, syncChanged, voltageChanged, receiver, vccVolts, vccValid);
+
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
+
         headerInitialized = true;
+
+        // Állapotok frissítése a következő ciklushoz
         previousCarrier = carrierPresent;
         previousSync = synced;
         previousVccValid = vccValid;
@@ -316,7 +345,8 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     static bool timeInitialized = false;
     static bool previousTimeValid = false;
     static HgaTime previousTime = {};
-    // Ellenőrizzük, hogy az idő érvényessége vagy az idő változott-e
+
+    // Megállapítjuk, hogy az idő érvényessége vagy az idő változott-e
     bool timeValidityChanged = !timeInitialized || previousTimeValid != showTime;
     bool hoursMinutesChanged = timeValidityChanged || (showTime && (previousTime.hour != shownTime.hour || previousTime.minute != shownTime.minute));
     bool secondsChanged = timeValidityChanged || (showTime && previousTime.second != shownTime.second);
@@ -325,28 +355,38 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     // Ha az idő változott, frissítjük az időterületet
     if (hoursMinutesChanged || secondsChanged) {
         drawTime(shownTime, showTime, hoursMinutesChanged, secondsChanged, receiver);
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
 
     // Ha a dátum változott, frissítjük a dátumterületet
     if (dateChanged) {
         drawDate(shownTime, showTime, receiver);
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
+
     timeInitialized = true;
     previousTimeValid = showTime;
     previousTime = shownTime;
+
     static int32_t snrSampleSum = 0;
     static uint16_t snrSampleCount = 0;
     static uint32_t snrAccumulatedMs = 0;
     static uint32_t lastSnrSampleMs = 0;
+
+    // Előző állapotok a footer frissítéséhez
     static bool previousIdleWhistle = false;
     static int8_t previousSnrDb = -21;
     static bool previousSnrValid = false;
     static bool footerInitialized = false;
     static uint8_t previousAgcGainIndex = 0xFF;
     bool snrChanged = !footerInitialized;
+
+    // Ránézünk a vevőre is közben
     HgaSampling::service(receiver);
+
+    // Ha van idle whistle és SNR becslés, frissítjük a mintákat
     bool idleWhistlePresent = receiver.idleWhistlePresent() && receiver.hasSnrEstimate();
     if (idleWhistlePresent) {
         if (previousIdleWhistle) {
@@ -375,6 +415,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     bool agcGainChanged = !footerInitialized || previousAgcGainIndex != agcGainIndex;
     if (agcGainChanged || snrChanged) {
         drawFooter(agcGainChanged, agcGainIndex, snrChanged, previousSnrValid, previousSnrDb, receiver);
+        // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
         previousAgcGainIndex = agcGainIndex;
         footerInitialized = true;
