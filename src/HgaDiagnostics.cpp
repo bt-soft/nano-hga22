@@ -31,7 +31,9 @@ static Diagnostics diagnosticsReport = {};
 // A diagnosztikai időzítő kezdőértéke
 static uint32_t diagnosticsStartMs = 0;
 
-uint16_t framesAccumulated;             // Az összesített keretszámláló
+uint16_t framesAccumulated;             // Az összes dekóder által vett táviratok száma
+uint16_t timeAcceptedCount;             // Az óra frissítésének száma (az aktuális másodpercben)
+uint16_t timeAcceptedAccumulated;       // Az óra frissítésének száma (akkumulált)
 uint16_t invertedDecoderAccumulated;    // Az összesített sikeres invertált dekóder számláló
 uint16_t compensatedDecoderAccumulated; // Az összesített sikeres kompenzált dekóder számláló
 uint16_t earlyDecoderAccumulated;       // Az összesített sikeres korai dekóder számláló
@@ -100,6 +102,14 @@ void decoded(HgaDecoderKind kind, HgaDecodeResult result) {
 }
 
 /**
+ * @brief Az óra frissítésének rögzítése.
+ */
+void acceptedTime() {
+    ++timeAcceptedCount;
+    ++timeAcceptedAccumulated;
+}
+
+/**
  * @brief Szerviz függvény a diagnosztikai információk frissítéséhez és kiírásához.
  * @param now Az aktuális idő milliszekundumban.
  * @param carrier A vivőjel állapota.
@@ -133,6 +143,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         diagnostics.overflows = 0;
         diagnostics.adcMin = 255;
         diagnostics.adcMax = 0;
+        timeAcceptedCount = 0;
         diagnosticsStartMs = now;
 
         // Kompakt kimeneti formátum
@@ -160,7 +171,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         Serial.print(F(" FRM="));
         Serial.print(diagnosticsReport.frames);
         Serial.print(F("/"));
-        Serial.print(framesAccumulated);
+        Serial.print(timeAcceptedAccumulated);
         Serial.print(F(" DEC=I:"));
         Serial.print(invertedDecoderAccumulated);
         Serial.print(F(" C:"));

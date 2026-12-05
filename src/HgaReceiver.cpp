@@ -240,6 +240,10 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     agc_.noteValidFrame(now);
 #endif
 
+#ifdef __DEBUG__
+    HgaDiagnostics::acceptedTime();
+#endif
+
 #if HGA_AUTO_TUNE
     // A hangolás megerősítése: mivel értelmeztünk egy időt,
     // így a hangolás is helyesnek tekinthető, megtaláltuk a megfelelő frekvenciákat.

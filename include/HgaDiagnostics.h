@@ -30,6 +30,7 @@ void energy(int32_t low, int32_t high, uint32_t acEnergy);
 void agc(uint8_t gainIndex);
 void overflow();
 void decoded(HgaDecoderKind kind, HgaDecodeResult result);
+void acceptedTime();
 void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching);
 } // namespace HgaDiagnostics
 #endif
