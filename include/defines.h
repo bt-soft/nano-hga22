@@ -9,7 +9,7 @@
 // #define __DEBUG__
 #endif
 
-// A gyengébb jelhez (áthangolt  DCF-77 antennához)
+// A gyengébb jelhez (pl. egy áthangolt  DCF-77 antennához)
 // kísérletileg beállított Goertzel-energiaküszöb a gyengébb jelhez.
 #define HGA_DECODER_ENERGY_THRESHOLD 30L
 
@@ -47,3 +47,9 @@
 
 // A Nano/ATmega328Psoros port sebessége.
 #define HGA_SERIAL_BAUD 115200UL
+
+// A Vcc mérésének intervalluma (ms)
+#define HGA_VCC_MEASUREMENT_INTERVAL_MS 60000UL
+
+// A kijelző frissítésének intervalluma (ms)
+#define HGA_DISPLAY_REFRESH_INTERVAL_MS 250UL

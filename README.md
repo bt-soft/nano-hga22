@@ -35,7 +35,8 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
   [HgaSerialDecoder.h](include/HgaSerialDecoder.h),
   [HgaFrameParser.h](include/HgaFrameParser.h) és
   [HgaTime.h](include/HgaTime.h): a jelfeldolgozás, a keretellenőrzés és
-  az időkezelés különálló elemei.
+  az időkezelés különálló elemei. Az összetettebb műveletek megvalósítása
+  az azonos nevű `src`-beli `.cpp` fájlokban található.
 - [HgaDisplay.cpp](src/HgaDisplay.cpp): a kijelző kezelése;
   [HgaDiagnostics.cpp](src/HgaDiagnostics.cpp): a soros vételi napló.
 

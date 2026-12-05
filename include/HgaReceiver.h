@@ -14,6 +14,9 @@
 #include "HgaAutoTuner.h"
 #endif
 
+#define HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS (static_cast<uint8_t>(8))
+#define HGA_RECEIVER_SNR_STABILITY_THRESHOLD (static_cast<uint8_t>(8))
+
 /**
  * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
  */
@@ -39,6 +42,7 @@ class HgaReceiver {
     /**
      * @brief Visszaállítja a vevőt az alapállapotba.
      * @param invalidateSynchronization Igaz, ha a szinkronizációt is érvényteleníteni kell.
+     * @param resetTuningScan Igaz, ha a hangolási keresés állapotát is vissza kell állítani.
      */
     void reset(bool invalidateSynchronization = true, bool resetTuningScan = true);
 
@@ -76,13 +80,7 @@ class HgaReceiver {
      * @brief Visszaadja az aktuális AGC-erősítési fokozatot.
      * @return Az erősítési fokozat (0–7); kikapcsolt AGC-nél a rögzített maximum.
      */
-    uint8_t agcGainIndex() const {
-#if HGA_AGC
-        return agc_.gainIndex();
-#else
-        return HgaAgc::MAX_GAIN_INDEX;
-#endif
-    }
+    uint8_t agcGainIndex() const;
 
     /**
      * @brief Jel-zaj viszony becslése a lekevert jel energiája alapján.
@@ -106,53 +104,27 @@ class HgaReceiver {
      * @brief Visszaadja az alacsony frekvenciájú komponens frekvenciáját.
      * @return Az alacsony frekvenciájú komponens frekvenciája.
      */
-    uint16_t lowFrequency() const {
-#if HGA_AUTO_TUNE
-        return autoTuner_.lowFrequency();
-#else
-        return 1900;
-#endif
-    }
+    uint16_t lowFrequency() const;
 
     /**
      * @brief Ellenőrzi, hogy a hangolás megkísérelt-e.
      * @return Igaz, ha a hangolás megkísérelt, hamis egyébként.
      */
-    bool tuningAttempted() const {
-#if HGA_AUTO_TUNE
-        return autoTuner_.attempted();
-#else
-        return false;
-#endif
-    }
+    bool tuningAttempted() const;
 
     /**
      * @brief Ellenőrzi, hogy a hangolás megerősített-e.
      * @param now Az aktuális idő milliszekundumban.
      * @return Igaz, ha a hangolás megerősített, hamis egyébként.
      */
-    bool tuningConfirmed(uint32_t now) const {
-#if HGA_AUTO_TUNE
-        return autoTuner_.confirmed() && haveTime_ && static_cast<uint32_t>(now - lastFrameMs_) < 30000UL;
-#else
-        (void)now;
-        return false;
-#endif
-    }
+    bool tuningConfirmed(uint32_t now) const;
 
     /**
      * @brief Ellenőrzi, hogy a hangolás keresés alatt van-e.
      * @param now Az aktuális idő milliszekundumban.
      * @return Igaz, ha a hangolás keresés alatt van, hamis egyébként.
      */
-    bool tuningSearching(uint32_t now) const {
-#if HGA_AUTO_TUNE
-        return autoTuner_.searching(now, haveTime_, lastFrameMs_);
-#else
-        (void)now;
-        return false;
-#endif
-    }
+    bool tuningSearching(uint32_t now) const;
 
     /**
      * @brief Ellenőrzi, hogy a vevő szinkronban van-e az aktuális idővel.
@@ -265,12 +237,10 @@ class HgaReceiver {
     // Az alacsonyabb frekvenciájú, táviratok közötti sípolás felismerése.
     uint8_t idleToneTicks_ = 0;
     bool idleWhistlePresent_ = false;
-    static constexpr uint8_t IDLE_TONE_CONFIRM_TICKS = 8;
     
     // Stabil SNR érték (kevesebb frissítéshez)
     int8_t lastStableSnrDb_ = -20;
     uint8_t snrStabilityCounter_ = 0;
-    static constexpr uint8_t SNR_STABILITY_THRESHOLD = 8;
 
     // Gyenge futás számláló
     uint8_t weakRun_ = 0;

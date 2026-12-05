@@ -14,9 +14,18 @@
 
 // A kijelző objektuma és inicializálása, a 6, 7 és 4 lábakhoz csatlakoztatjuk.
 static Adafruit_PCD8544 lcd(6, 7, 4);
-// A kijelzett SNR hangolható frissítési periódusa.
-static constexpr uint32_t SNR_DISPLAY_UPDATE_INTERVAL_MS = 1000UL;
 
+// A kijelzett SNR hangolható frissítési periódusa.
+#define HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS 1000UL
+#define HGA_DISPLAY_ANTENNA_X (static_cast<uint8_t>(9))
+
+/**
+ * @brief Formázza az SNR szöveget a kijelzőre.
+ *
+ * @param text A formázott szöveg tárolására szolgáló buffer.
+ * @param valid Igaz, ha az SNR érték érvényes.
+ * @param snrDb A jel-zaj arány dB-ben.
+ */
 static void formatSnrText(char *text, bool valid, int8_t snrDb) {
     if (!valid) {
         text[0] = '-';
@@ -26,7 +35,7 @@ static void formatSnrText(char *text, bool valid, int8_t snrDb) {
         text[4] = '\0';
         return;
     }
-
+    // A jel-zaj arány dB-ben.
     int16_t magnitude = snrDb;
     *text++ = magnitude < 0 ? '-' : '+';
     if (magnitude < 0) {
@@ -41,6 +50,12 @@ static void formatSnrText(char *text, bool valid, int8_t snrDb) {
     *text = '\0';
 }
 
+/**
+ * @brief Formázza a feszültség szöveget a kijelzőre.
+ *
+ * @param text A formázott szöveg tárolására szolgáló buffer.
+ * @param voltageHundredths A feszültség századrészekben.
+ */
 static void formatVoltageText(char *text, uint16_t voltageHundredths) {
     char reversedDigits[5];
     uint8_t digitCount = 0;
@@ -85,10 +100,9 @@ static void drawCarrierIcon(bool carrierPresent) {
     lcd.fillRect(0, 0, 16, 7, WHITE);
 
     // Antenna rajzolása a státuszsáv bal oldalán.
-    const uint8_t antennaX = 9;
-    lcd.drawFastVLine(antennaX, 3, 4, BLACK);
+    lcd.drawFastVLine(HGA_DISPLAY_ANTENNA_X, 3, 4, BLACK);
     lcd.drawFastHLine(6, 6, 7, BLACK);
-    lcd.drawPixel(antennaX, 2, BLACK);
+    lcd.drawPixel(HGA_DISPLAY_ANTENNA_X, 2, BLACK);
 
     // Ha nincs vivőjel, akkor nem rajzoljuk ki a hullámokat az antenna körül.
     if (!carrierPresent) {
@@ -443,7 +457,7 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
     previousIdleWhistle = idleWhistlePresent;
 
     // Frissítjük az SNR kijelzést, ha szükséges
-    if (snrSampleCount > 0 && snrAccumulatedMs >= SNR_DISPLAY_UPDATE_INTERVAL_MS) {
+    if (snrSampleCount > 0 && snrAccumulatedMs >= HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS) {
         int8_t averagedSnrDb = static_cast<int8_t>(snrSampleSum / snrSampleCount);
         bool snrChanged = !previousSnrValid || previousSnrDb != averagedSnrDb;
         if (snrChanged) {
@@ -471,6 +485,8 @@ void HgaDisplay::begin() {
     lcd.setRotation(2);
     lcd.clearDisplay();
     lcd.setTextColor(BLACK);
+
+    // Splash screen megjelenítése a kezdéskor.
     lcd.setFont();
     lcd.setTextSize(2);
     lcd.setCursor(5, 5);

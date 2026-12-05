@@ -38,27 +38,35 @@ void setup() {
  * @brief A fő programciklus, amely kezeli a mintavételezést, az óra előrehaladását, a Vcc mérését és a kijelző frissítését.
  */
 void loop() {
+
+    // A mintavételezés kezelése
     HgaSampling::service(receiver);
 
     uint32_t now = millis();
-    if (!vccMeasured || static_cast<uint32_t>(now - lastVccMeasurementMs) >= 60000UL) {
+    // A Vcc mérése x ms-onként (HGA_VCC_MEASUREMENT_INTERVAL_MS) vagy ha még nem történt mérés
+    if (!vccMeasured || static_cast<uint32_t>(now - lastVccMeasurementMs) >= HGA_VCC_MEASUREMENT_INTERVAL_MS) {
         lastVccMeasurementMs = now;
         vccMeasured = true;
         vccValid = HgaSampling::readVccInVolts(receiver, vccVolts);
         now = millis();
     }
+    // Az óra előrehaladása a jelenlegi idő szerint
     receiver.advanceClock(now);
 
 #ifdef __DEBUG__
     {
+        // A diagnosztikai fázis kezelése
         HgaSampling::PhaseScope phase(HgaSampling::Phase::DIAGNOSTICS);
+        // A diagnosztikai információk frissítése
         HgaDiagnostics::service(now, receiver.carrierPresent(), receiver.lowFrequency(), receiver.tuningAttempted(), receiver.tuningConfirmed(now), receiver.tuningSearching(now));
     }
 #endif
 
     static uint32_t lastDisplay = 0;
-    if (static_cast<uint32_t>(now - lastDisplay) >= 50) {
+    // A kijelző frissítése x ms-onként (HGA_DISPLAY_REFRESH_INTERVAL_MS)
+    if (static_cast<uint32_t>(now - lastDisplay) >= HGA_DISPLAY_REFRESH_INTERVAL_MS) {
         lastDisplay = now;
+        // A kijelző frissítése
         HgaDisplay::draw(now, receiver, vccVolts, vccValid);
     }
 

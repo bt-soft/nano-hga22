@@ -11,12 +11,18 @@
 #include "HgaSampling.h"
 #include "defines.h"
 
+// A Vcc méréshez a belső bandgap-referencia és az ADC 1024 lépésének szorzata millivoltban.
+//   -> 1126400 = 1100 mV × 1024 lépés.
+// Az ADMUX úgy van beállítva, hogy az ADC bemenete a belső referencia legyen, míg a feszültségreferencia a Vcc.
+// Képlet: Vcc = (1,1 V × 1024 × 1000) / ADC_eredmény  = 1126400.0f / ADC_eredmény
+#define HGA_VCC_BANDGAP_ADC_MILLIVOLT 1126400UL
+#define HGA_ADC_OVERFLOW_BUSY (static_cast<uint8_t>(1))
+#define HGA_ADC_OVERFLOW_FULL (static_cast<uint8_t>(2))
+
 // ADC mintavételezési sor és vezérlő változók.
 static volatile uint8_t adcQueue[256];
 static volatile uint8_t adcWrite = 0;
 static volatile uint8_t adcRead = 0;
-static const uint8_t ADC_OVERFLOW_BUSY = 1;
-static const uint8_t ADC_OVERFLOW_FULL = 2;
 static volatile uint8_t adcOverflow = 0;
 #ifdef __DEBUG__
 static volatile uint8_t adcQueuePeak = 0;
@@ -30,7 +36,7 @@ static volatile HgaSampling::Phase queueFullPhase = HgaSampling::Phase::OTHER;
 ISR(TIMER2_COMPA_vect) {
 
     if (ADCSRA & _BV(ADSC)) { // ADC éppen konverzióban van
-        adcOverflow |= ADC_OVERFLOW_BUSY;
+        adcOverflow |= HGA_ADC_OVERFLOW_BUSY;
     } else {
         ADCSRA |= _BV(ADSC); // Az ADC konverzió indítása
     }
@@ -40,16 +46,24 @@ ISR(TIMER2_COMPA_vect) {
  * @brief ADC konverzió befejeződésének megszakítás kezelése.
  */
 ISR(ADC_vect) {
+
+    // A következő írási pozíció kiszámítása
     uint8_t next = adcWrite + 1;
+
+    // Az ADC mintavételezéshez a következő pozíció kiszámítása
     uint8_t sample = ADCH;
+
+    // Ellenőrizzük, hogy a következő pozíció nem ütközik-e az olvasási pozícióval
     if (next == adcRead) {
 #ifdef __DEBUG__
-        if (!(adcOverflow & ADC_OVERFLOW_FULL)) {
+        if (!(adcOverflow & HGA_ADC_OVERFLOW_FULL)) {
             queueFullPhase = HgaSampling::currentPhase;
         }
 #endif
-        adcOverflow |= ADC_OVERFLOW_FULL;
+        // Ha a sor tele van, jelöljük a túlcsordulást
+        adcOverflow |= HGA_ADC_OVERFLOW_FULL;
     } else {
+        // Ha a sor nem tele, írjuk be az új mintát és frissítsük az írási pozíciót.
         adcQueue[adcWrite] = sample;
         adcWrite = next;
 #ifdef __DEBUG__
@@ -67,7 +81,7 @@ ISR(ADC_vect) {
 void HgaSampling::begin() {
 
     // Mindhárom AGC visszacsatolási ág bekapcsolása a maximális erősítéshez.
-    HgaAgc::applyGain(HgaAgc::MAX_GAIN_INDEX);
+    HgaAgc::applyGain(HGA_AGC_MAX_GAIN_INDEX);
 
     // Timer1 konfigurálása a keverő jelhez.
     pinMode(9, OUTPUT);              // A keverőhöz használt Timer1kimenet beállítása
@@ -110,14 +124,16 @@ void HgaSampling::service(HgaReceiver &receiver) {
             adcOverflow = 0;
         }
 #ifdef __DEBUG__
-        HgaDiagnostics::overflow((overflow & ADC_OVERFLOW_FULL) != 0, (overflow & ADC_OVERFLOW_BUSY) != 0, fullPhase);
+        HgaDiagnostics::overflow((overflow & HGA_ADC_OVERFLOW_FULL) != 0, (overflow & HGA_ADC_OVERFLOW_BUSY) != 0, fullPhase);
 #else
         (void)overflow;
 #endif
         receiver.reset(true, false);
     }
+
     uint8_t pendingEnd = adcWrite;
     while (adcRead != pendingEnd) {
+        // Feldolgozzuk az összes függőben lévő mintát a sorban.
         uint8_t sample = adcQueue[adcRead];
         ++adcRead;
         receiver.processSample(sample);
@@ -125,6 +141,10 @@ void HgaSampling::service(HgaReceiver &receiver) {
 }
 
 #ifdef __DEBUG__
+/**
+ * @brief Visszaadja az ADC sor csúcsértékét.
+ * @return Az ADC sor csúcsértéke.
+ */
 uint8_t HgaSampling::takeQueuePeak() {
     uint8_t peak;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
@@ -198,7 +218,8 @@ bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
     if (result == 0) {
         return false;
     }
+
     // A mérés eredményének feldolgozása és a Vcc feszültség kiszámítása
-    volts = (1126400.0f / static_cast<float>(result)) / 1000.0f;
+    volts = (static_cast<float>(HGA_VCC_BANDGAP_ADC_MILLIVOLT) / static_cast<float>(result)) / 1000.0f;
     return true;
 }

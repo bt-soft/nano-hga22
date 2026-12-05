@@ -50,11 +50,7 @@ class HgaDecoder {
      * @param byteValue Az elfogadott bájt; csak bájt vagy idő eredmény esetén érvényes.
      * @return A feldolgozás eredménye.
      */
-    HgaDecodeResult push(bool bit, HgaTime &time, uint32_t now, uint8_t &byteValue) {
-        if (!serial_.push(bit, byteValue))
-            return HgaDecodeResult::NONE;
-        return parser_.push(byteValue, time, now) ? HgaDecodeResult::TIME : HgaDecodeResult::BYTE;
-    }
+    HgaDecodeResult push(bool bit, HgaTime &time, uint32_t now, uint8_t &byteValue);
 
   private:
     /**

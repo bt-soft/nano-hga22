@@ -5,8 +5,8 @@
 #include "HgaDiagnostics.h"
 
 #ifdef __DEBUG__
-#include <Arduino.h>
 #include "HgaSampling.h"
+#include <Arduino.h>
 
 namespace HgaDiagnostics {
 
@@ -187,6 +187,11 @@ void decoded(HgaDecoderKind kind, HgaDecodeResult result, uint8_t byteValue) {
         ++diagnostics.frames;
 }
 
+/**
+ * @brief Kiírja a bájttörténetet a soros porton.
+ * @param bytes A bájtok tömbje.
+ * @param count A bájtok száma.
+ */
 static void printByteHistory(const uint8_t *bytes, uint8_t count) {
     if (count == 0) {
         Serial.print('-');
@@ -243,8 +248,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         diagnosticsStartMs = now;
 
         Serial.println(F("----"));
-        if (byteHistoryCount[0] != 0 || byteHistoryCount[1] != 0 ||
-            byteHistoryCount[2] != 0) {
+        if (byteHistoryCount[0] != 0 || byteHistoryCount[1] != 0 || byteHistoryCount[2] != 0) {
             Serial.print(F("RX I="));
             printByteHistory(byteHistory[0], byteHistoryCount[0]);
             Serial.print(F(" C="));
