@@ -220,7 +220,11 @@ bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
     // A szorzatok 32 biten maradnak: a >> 5 után 2·10^6-ig biztonságosan elférnek.
     uint32_t lowValue = low > 0 ? low >> 5 : 0;
     uint32_t highValue = high > 0 ? high >> 5 : 0;
-    return highValue * (lowReference_ >> 5) > lowValue * (highReference_ >> 5);
+    
+    // Az adaptív döntés lazítása: a felső frekvencia könnyebben azonosítható
+    // ha a relaxáció > 0 (pl. 90% azt jelenti 10% lazítás).
+    uint32_t relaxedHighReference = (highReference_ >> 5) * HGA_ADAPTIVE_RELAXATION_PERCENT / 100;
+    return highValue * (lowReference_ >> 5) > lowValue * relaxedHighReference;
 }
 
 /**

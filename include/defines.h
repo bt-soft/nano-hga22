@@ -13,6 +13,14 @@
 // kísérletileg beállított Goertzel-energiaküszöb a gyengébb jelhez.
 #define HGA_DECODER_ENERGY_THRESHOLD 20L
 
+// Az adaptív döntés lazítási faktora az inverz és kompenzált dekóderekhez.
+// Ez egy reciprok érték (0-100 tartomány), mely azt mutatja, hogy az adaptív döntés
+// mennyire kellene lazábbnak lennie. Nagyobb érték = lazább döntés.
+// 0 = teljesen lazított (csak rögzített kompenzált döntést használ),
+// 100 = eredeti adaptív döntés (nincs lazítás).
+// Javasolt: 85-95 (8-15% lazítás).
+#define HGA_ADAPTIVE_RELAXATION_PERCENT 90
+
 // Az automatikus hangoló normalizált csúcspontszámának küszöbe.
 // Kisebb értékkel gyengébb jel is frekvenciajelöltté válhat.
 #define HGA_AUTO_TUNE_SCORE_THRESHOLD 256UL
