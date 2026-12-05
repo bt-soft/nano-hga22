@@ -48,24 +48,26 @@ static void printRightAligned(const char *text, int16_t baseline) {
     lcd.print(text);
 }
 
+// Vivő detektálása után az ikon
 static const unsigned char PROGMEM icon_with_carrier[] = {
-    0x48, 0x12, //
-    0x91, 0x89, //
-    0xA3, 0xC5, //
-    0xA1, 0x85, //
-    0x91, 0x89, //
-    0x49, 0x92, //
-    0x03, 0xC0  //
+    0x48, 0x12, // .#..#......#..#.
+    0x91, 0x89, // #..#...##...#..#
+    0xA3, 0xC5, // #.#...####...#.#
+    0xA1, 0x85, // #.#....##....#.#
+    0x91, 0x89, // #..#...##...#..#
+    0x49, 0x92, // .#..#..##..#..#.
+    0x03, 0xC0  // ......####......
 };
 
+// Vivő detektálása nélkül az ikon (csak az antenna alapja látható)
 static const unsigned char PROGMEM icon_no_carrier[] = {
-    0x00, 0x00, //
-    0x00, 0x00, //
-    0x00, 0x00, //
-    0x00, 0x00, //
-    0x00, 0x00, //
-    0x00, 0x00, //
-    0x03, 0xC0  //
+    0x00, 0x00, // ................
+    0x00, 0x00, // ................
+    0x00, 0x80, // ........#.......
+    0x00, 0x80, // ........#.......
+    0x00, 0x80, // ........#.......
+    0x00, 0x80, // ........#.......
+    0x03, 0xC0  // ......####......
 };
 
 /**
@@ -78,8 +80,10 @@ static void drawCarrierIcon(bool carrierPresent) {
     lcd.fillRect(0, 0, 16, 7, WHITE);
 
     if (carrierPresent) {
+        lcd.fillRect(0, 0, 16, 7, WHITE); // Explicit terület törlés
         lcd.drawBitmap(0, 0, icon_with_carrier, 16, 7, BLACK);
     } else {
+        lcd.fillRect(0, 0, 16, 7, WHITE); // Explicit terület törlés
         lcd.drawBitmap(0, 0, icon_no_carrier, 16, 7, BLACK);
     }
 }
