@@ -184,10 +184,12 @@ L1/C1/C4 antenna-kör
 A felső sorban balra az antennaikon jelzi a `Carrier` állapotát (aktív
 vételnél hullámvonalakkal), középen a kör alakú ikon a `Sync` állapotát,
 jobbra pedig a mért Vcc látható; sikertelen feszültségméréskor `ERR`
-jelenik meg. Alatta az idő (`HH:MM` és a jobb oldalon másodperc), majd a
-dátum (`YYYY.MM.DD`) látható. Az óra és a perc együtt, a másodperc külön,
-a dátum pedig egészében frissül, ha az adott érték megváltozik. Érvényes idő
-nélkül az idő helyén
+jelenik meg. Alatta az idő (`HH:MM` és a jobb oldalon másodperc), majd a magyar
+hétköznap-rövidítéssel ellátott dátum látható: a dátum balra igazítva,
+a hét napjának, a HGA22 táviratából kiolvasott rövidítése jobbra, Picopixel
+betűtípussal jelenik meg. Az óra és a perc együtt, a másodperc külön, a dátum
+pedig egészében frissül, ha az adott érték megváltozik. Érvényes idő nélkül az
+idő helyén
 `--:--`, a dátum helyén kötőjelek jelennek meg. A vízszintes vonallal
 elválasztott láblécben balra az AGC fokozata (`G0`–`G7`), jobbra az
 `SNR: +0 dB` formátumú érték látható. Az első becslésig `SNR: -- dB`

@@ -32,21 +32,8 @@ static Adafruit_PCD8544 lcd(PD6, PD7, PD5);
 #define HGA_SNR_VALUE_END_X 75 // Az SNR-érték jobbra igazításának referencia (dB előtt).
 #define HGA_SNR_UNIT_X 76      // Az SNR-érték "dB" felirat X koordinátája a kijelzőn.
 
-/**
- * @brief Szöveg kiírása a kijelző jobb széléhez igazítva.
- *
- * @param text A kiírandó szöveg.
- * @param baseline A szöveg alapvonalának függőleges pozíciója.
- */
-static void printRightAligned(const char *text, int16_t baseline) {
-    int16_t boundsX;
-    int16_t boundsY;
-    uint16_t textWidth;
-    uint16_t textHeight;
-    lcd.getTextBounds(text, 0, 0, &boundsX, &boundsY, &textWidth, &textHeight);
-    lcd.setCursor(84 - textWidth - boundsX, baseline);
-    lcd.print(text);
-}
+// A hét napjainak rövid magyar nevei
+static const char weekdayNames[][4] PROGMEM = {"Het", "Ked", "Sze", "Csu", "Pen", "Szo", "Vas"};
 
 // Vivő detektálása után az ikon
 static const unsigned char PROGMEM icon_with_carrier[] = {
@@ -86,6 +73,22 @@ static void drawCarrierIcon(bool carrierPresent) {
         lcd.fillRect(0, 0, 16, 7, WHITE); // Explicit terület törlés
         lcd.drawBitmap(0, 0, icon_no_carrier, 16, 7, BLACK);
     }
+}
+
+/**
+ * @brief Szöveg kiírása a kijelző jobb széléhez igazítva.
+ *
+ * @param text A kiírandó szöveg.
+ * @param baseline A szöveg alapvonalának függőleges pozíciója.
+ */
+static void printRightAligned(const char *text, int16_t baseline, int16_t rightEdge = 84) {
+    int16_t boundsX;
+    int16_t boundsY;
+    uint16_t textWidth;
+    uint16_t textHeight;
+    lcd.getTextBounds(text, 0, 0, &boundsX, &boundsY, &textWidth, &textHeight);
+    lcd.setCursor(rightEdge - textWidth - boundsX, baseline);
+    lcd.print(text);
 }
 
 /**
@@ -283,11 +286,15 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
 #endif
     lcd.setTextSize(1);
     lcd.setTextColor(BLACK, WHITE);
+    lcd.setFont();
     lcd.setCursor(0, 30);
 
-    char dateText[14] = "----.--.--";
+    char dateText[11] = "----.--.--";
+    char weekday[4] = "--";
     if (valid) {
-        // Formázzuk a dátumot a megfelelő formátumban
+        if (time.weekday >= 1 && time.weekday <= 7) {
+            memcpy_P(weekday, weekdayNames[time.weekday - 1], sizeof(weekday));
+        }
         snprintf_P(dateText, sizeof(dateText), PSTR("%04u.%02u.%02u"), static_cast<unsigned int>(time.year), static_cast<unsigned int>(time.month), static_cast<unsigned int>(time.day));
         // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
@@ -300,6 +307,12 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
         // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }
+
+    lcd.fillRect(60, 30, 24, 8, WHITE);
+    lcd.setFont(&Picopixel);
+    printRightAligned(weekday, 36, 81);
+    HgaSampling::service(receiver);
+    lcd.setFont();
     lcd.display();
 }
 

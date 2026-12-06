@@ -107,8 +107,9 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
         t.hour = frame_[10] & 0x1f;              // Az óra értéke (0-23)
         t.summerTime = (frame_[10] & 0x80) != 0; // Nyári idő jelző
 
-        // Nap, hónap és év
-        t.day = frame_[11] & 0x1f; // A nap értéke (1-31)
+        // A hónap napja és a hét napja
+        t.day = frame_[11] & 0x1f;                // A hónap napja (1-31)
+        t.weekday = (frame_[11] >> 5) & 0x07;     // A hét napja (1 = hétfő, 7 = vasárnap)
 
         // Hónap
         t.month = frame_[12] & 0x0f; // A hónap értéke (1-12)

@@ -48,6 +48,9 @@ void hgaAdvanceSecond(HgaTime &t) {
     }
     // Ha az óra átlépte a 23-at, nullázzuk és folytatjuk a nap növelésével.
     t.hour = 0;
+    if (t.weekday >= 1 && t.weekday <= 7) {
+        t.weekday = t.weekday % 7 + 1;
+    }
 
     // Egy nap hozzáadása az időhöz, kezelve a hónap átlépését.
     if (++t.day <= hgaDaysInMonth(t.year, t.month)) {
