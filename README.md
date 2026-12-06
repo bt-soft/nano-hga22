@@ -320,9 +320,13 @@ Az automatikus hangolás a megépített vevő A0 bemenetének mintáiból keresi
 az adott hardveren használható FSK-frekvenciapár jelöltjét. Így a
 Nano-példányok közötti eltérést műszeres hangolás nélkül is megpróbálja
 kezelni. Nem a Nano órajelét vagy a D9 keverőjelét állítja át, hanem a
-szoftveres Goertzel-szűrők célfrekvenciáit módosítja. Érvényes EEPROM-mentés
-esetén újraindításkor a mentett párt használja; mentés hiányában az
-alapértelmezett párral indul.
+szoftveres Goertzel-szűrők célfrekvenciáit módosítja. Ha az EEPROM-kalibráció
+engedélyezett, érvényes mentés esetén újraindításkor a mentett párt használja;
+mentés hiányában az alapértelmezett párral indul. A keresést a
+`HGA_AUTO_TUNE_ENABLED`, az EEPROM-os betöltést és mentést külön a
+`HGA_TUNING_EEPROM_ENABLED` kapcsolja; mindkettő alapértéke `1`.
+Az alábbi keresési folyamat csak akkor érvényes, ha
+`HGA_AUTO_TUNE_ENABLED = 1`.
 
 Új vagy érvénytelen EEPROM-mentésnél az automata elsőként a bevált
 1900/2240 Hz-es párral próbál venni. Ha
@@ -344,53 +348,65 @@ táviratot eldobja. A keresést és az átállásig eltelt időt mintavesztés v
 más megszakítás megnövelheti.
 
 Az igazolás feltétele egy helyes ellenőrzőösszegű és érvényes dátumú
-időtávirat. Ekkor a firmware az alsó frekvenciát EEPROM-ba menti; a felső
-frekvenciát továbbra is az alsóból és a 340 Hz-es eltérésből számítja. A
+időtávirat. Ha `HGA_TUNING_EEPROM_ENABLED = 1`, ekkor a firmware az alsó
+frekvenciát EEPROM-ba menti; a felső frekvenciát továbbra is az alsóból és a
+340 Hz-es eltérésből számítja. A
 rekord aláírást, verziót és ellenőrző bájtot is tartalmaz. Csak az első
 igazoláskor, illetve tényleges frekvenciaváltozáskor ír, nem minden
 bekapcsoláskor vagy táviratnál.
 
-Érvényes EEPROM-rekord esetén induláskor a mentett pár töltődik be, és az
-automatikus keresés zárolva marad. A firmware nem hangolja újra a készüléket
-csupán azért, mert átmenetileg nem vesz időtáviratot: az elvesző vétel ilyenkor
-nem írja felül a korábban igazolt készülékspecifikus beállítást. Üres, hibás
-vagy más verziójú rekord esetén az alapértelmezett párral indul, majd a fent
-leírt keresés és igazolás következik. Ez abból indul ki, hogy a keverőjelet és
+Ha az EEPROM-kalibráció be van kapcsolva, érvényes rekord esetén induláskor a
+mentett pár töltődik be. Automatikus hangolás mellett a keresés ilyenkor
+zárolva marad, és a firmware nem hangolja újra a készüléket csupán azért, mert
+átmenetileg nem vesz időtáviratot: az elvesző vétel nem írja felül a korábban
+igazolt készülékspecifikus beállítást. Üres, hibás vagy más verziójú rekord
+esetén az alapértelmezett párral indul; keresés csak bekapcsolt
+automatikus hangolás mellett következik. Ez abból indul ki, hogy a keverőjelet és
 a mintavételezést ugyanaz a Nano-órajel vezérli, ezért a már igazolt pár
 relatív hangolása az adott készüléken tartós. Órajel- és alkatrészváltozás,
 illetve hardvercsere esetén újrakalibrálásra lehet szükség.
 
-Kézi újrakalibráláshoz a [defines.h](include/defines.h) fájlban ideiglenesen
-állítsd `HGA_TUNER_FORCE_SEARCH` értékét `1`-re, fordítsd és töltsd fel a
-firmware-t, majd várj egy érvényes időtáviratra. Az új igazolt pár felülírja
-az EEPROM-rekordot. Ezután állítsd vissza az értéket `0`-ra és töltsd fel
-ismét a firmware-t; a következő indulástól az elmentett párt használja
-keresés nélkül.
+Kézi újrakalibráláshoz a [defines.h](include/defines.h) fájlban legyen
+`HGA_AUTO_TUNE_ENABLED = 1` és `HGA_TUNING_EEPROM_ENABLED = 1`, majd
+ideiglenesen állítsd `HGA_TUNER_IGNORE_EEPROM` értékét `1`-re. Ez csak a
+korábban mentett frekvencia betöltését hagyja ki; nem törli a rekordot és nem
+indít azonnali keresést. Fordítsd és töltsd fel a firmware-t. Hagyd a vevőt
+legalább 12 másodpercig érvényes időtávirat nélkül működni, hogy a keresés
+elinduljon, majd várj egy érvényes táviratra. Az így megerősített frekvencia
+mentődik az EEPROM-ba. Ezután állítsd `HGA_TUNER_IGNORE_EEPROM` értékét `0`-ra
+és töltsd fel ismét a firmware-t; a következő indulástól a mentett frekvenciát
+használja keresés nélkül.
 
 Első hangoláskor (új vagy újrahasznált Nano esetén) ellenőrizd, hogy
-`HGA_AUTO_TUNE_WITH_EEPROM = 1` legyen; `HGA_TUNER_FORCE_SEARCH = 1`
-figyelmen kívül hagyja az EEPROM-ban esetleg már lévő frekvenciát. Hagyd a
-vevőt működni, hogy legyen ideje keresni, majd várd meg az érvényes
-időtáviratot. Ez erősíti meg a megtalált alsó, nyugalmi frekvenciát, és ekkor
-menti azt az EEPROM-ba. Ezután állítsd `HGA_TUNER_FORCE_SEARCH = 0`-ra,
+mindkét kapcsoló `1` legyen. A `HGA_TUNER_IGNORE_EEPROM = 1` átugorja a
+korábbi EEPROM-érték betöltését. Hagyd a vevőt legalább 12 másodpercig
+érvényes időtávirat nélkül működni, hogy a keresés elinduljon; ezután egy
+érvényes időtávirat erősíti meg a megtalált alsó, nyugalmi frekvenciát, és
+ekkor menti azt az EEPROM-ba. Ezután állítsd `HGA_TUNER_IGNORE_EEPROM = 0`-ra,
 fordítsd le és töltsd fel ismét a firmware-t; ezután a mentett frekvenciát
-használja, keresés nélkül.
+használja keresés nélkül.
 
-A kényszerített keresés **nem törli** az EEPROM-ot, csak megkerüli a benne
-lévő érték betöltését. A korábbi rekord az új hangolás megerősítéséig megmarad,
-majd a mentés felülírja. Ha nem érkezik érvényes időtávirat, ne állítsd vissza
-a `HGA_TUNER_FORCE_SEARCH` értékét `0`-ra, mert a következő induláskor a régi
-rekord töltődhet be ismét.
+A mentés kihagyása **nem törli** az EEPROM-ot. A korábbi rekord az új
+hangolás megerősítéséig megmarad, majd az új mentés felülírja. Ha nem érkezik
+érvényes időtávirat, ne állítsd vissza a `HGA_TUNER_IGNORE_EEPROM` értékét
+`0`-ra, mert a következő induláskor a régi rekord töltődhet be ismét.
 
-| `HGA_AUTO_TUNE_WITH_EEPROM` | `HGA_TUNER_FORCE_SEARCH` | Működés |
+Megjegyzés: az automata indulás után 12 másodpercig vár a keresés megkezdésével.
+Ha ezalatt érvényes időtávirat érkezik, a pillanatnyilag beállított frekvenciát
+is megerősítheti; ezért EEPROM-betöltés kihagyása után hagyd a vevőt legalább
+a keresés indulásáig távirat nélkül működni.
+
+| `HGA_AUTO_TUNE_ENABLED` | `HGA_TUNING_EEPROM_ENABLED` | Működés |
 |---:|---:|---|
+| `1` | `1` | Teljes automatikus működés: érvényes EEPROM-rekordot betölt, egyébként az alapértelmezett párral indul, keres, majd az érvényes időtávirattal megerősített frekvenciát elmenti. `HGA_TUNER_IGNORE_EEPROM = 1` esetén minden induláskor kihagyja a mentés betöltését; a keresés a szokásos időzítés szerint indul. |
+| `1` | `0` | Az alapértelmezett párral indul, majd az automata keresési időzítése szerint keres; nem olvas és nem ír EEPROM-ot, így újraindítás után ismét az alapértelmezett frekvenciáról indul. A `HGA_TUNER_IGNORE_EEPROM` hatástalan. |
+| `0` | `1` | Csak EEPROM-betöltés: érvényes rekord esetén a mentett frekvenciát használja, egyébként az alapértelmezettet. Nincs keresés vagy mentés; a `HGA_TUNER_IGNORE_EEPROM` hatástalan. |
 | `0` | `0` | Rögzített alapértelmezett frekvenciapár (`1900/2240 Hz`); nincs keresés és EEPROM-használat. |
-| `0` | `1` | Ugyanaz, mint a fenti esetben: a kényszerített keresésnek nincs hatása, mert az automatikus hangolás ki van kapcsolva. |
-| `1` | `0` | Érvényes EEPROM-rekord esetén azt használja keresés nélkül. Üres vagy érvénytelen rekordnál az alapértelmezett párral indul, majd időtávirat hiányában automatikusan keres. |
-| `1` | `1` | Induláskor figyelmen kívül hagyja az EEPROM-rekordot, és az alapértelmezett párról indulva keres. Érvényes időtávirat után megerősíti és menti az aktuális frekvenciát. Amíg `1` marad, minden újraindításkor ismét keresni fog. |
 
 Az automatikus hangolás alapértelmezett beállításai:
-`HGA_AUTO_TUNE_WITH_EEPROM = 1` és `HGA_TUNER_FORCE_SEARCH = 0`.
+`HGA_AUTO_TUNE_ENABLED = 1`, `HGA_TUNING_EEPROM_ENABLED = 1` és
+`HGA_TUNER_IGNORE_EEPROM = 0`. A kapcsolók értékét az
+[include/defines.h](include/defines.h) fájlban lehet külön megadni.
 Kikapcsolt automatikus hangolásnál a
 `HGA_LOW_FREQUENCY_DEFAULT` és
 `HGA_HIGH_FREQUENCY_OFFSET_DEFAULT` határozza meg a rögzített frekvenciapárt;
@@ -403,9 +419,12 @@ keresési tartományon kívüli jel, illetve a feltételezettől eltérő
 hangtávolság esetén nem garantált a vétel. Ez a módszer kísérleti, a
 megépített készüléken ellenőrizni kell a vételt és a mintatúlcsordulásokat.
 
-A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE_WITH_EEPROM` értékét `0`-ra
-állítva és újrafordítva a rögzített 1900/2240 Hz-es működés áll vissza;
-alapértéke `1`. A `HGA_TUNER_FORCE_SEARCH` alapértéke `0`. A
+A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE_ENABLED` értékét `0`-ra
+állítva az automatikus keresés kikapcsol. Ha a
+`HGA_TUNING_EEPROM_ENABLED` közben `1`, az érvényes EEPROM-értéket továbbra is
+használja keresés nélkül; mindkét kapcsoló `0` értékével rögzített
+1900/2240 Hz-es működés áll vissza. Mindkét kapcsoló alapértéke `1`;
+`HGA_TUNER_IGNORE_EEPROM` alapértéke `0`. A
 `HGA_AUTO_TUNE_SCORE_THRESHOLD` a normalizált csúcspontszám küszöbe,
 alapértéke `256`. Csökkentésével gyengébb hang is frekvenciajelöltté válhat;
 a dekóder energiaküszöbét ez nem változtatja.

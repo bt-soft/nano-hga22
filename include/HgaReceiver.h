@@ -9,7 +9,7 @@
 #include "HgaDecoder.h"
 #include "HgaGoertzel.h"
 #include "defines.h"
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
 #include "HgaAutoTuner.h"
 #endif
 
@@ -186,10 +186,16 @@ class HgaReceiver {
 
     // Goertzel algoritmus
     HgaGoertzel goertzel_;
+    uint16_t lowFrequency_ = HGA_LOW_FREQUENCY_DEFAULT;
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     HgaAutoTuner autoTuner_;
+#endif
+#if HGA_AUTO_TUNE_ENABLED && HGA_TUNING_EEPROM_ENABLED
     bool calibrationSavePending_ = false;
+#endif
+#if HGA_TUNING_EEPROM_ENABLED
+    bool calibrationLoaded_ = false;
 #endif
 
     // Hordozójel detektor

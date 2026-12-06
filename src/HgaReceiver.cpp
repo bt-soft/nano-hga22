@@ -10,7 +10,7 @@
 #include <Arduino.h>
 #include <avr/pgmspace.h>
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_TUNING_EEPROM_ENABLED
 #include <EEPROM.h>
 #endif
 
@@ -28,7 +28,7 @@ static const uint16_t snrThresholds[] PROGMEM = {
     2873, 3617, 4553, 5732, 7216, 9084, 11436, 14396, 18124, 22817
 };
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_TUNING_EEPROM_ENABLED
 namespace {
 
 // EEPROM cím, ahol a tuning kalibráció tárolva van.
@@ -76,6 +76,7 @@ bool readTuningCalibration(uint16_t &lowFrequency) {
  * @brief A tuning kalibráció mentése az EEPROM-ba.
  * @param lowFrequency Az alacsony frekvencia értéke.
  */
+#if HGA_AUTO_TUNE_ENABLED
 bool saveTuningCalibration(uint16_t lowFrequency) {
 
     // Ellenőrizzük, hogy a tuning kalibráció már megegyezik-e az EEPROM-ban tárolt értékkel.
@@ -96,6 +97,7 @@ bool saveTuningCalibration(uint16_t lowFrequency) {
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 1, HGA_TUNING_MAGIC_1);
     return true;
 }
+#endif
 } // namespace
 #endif
 
@@ -103,11 +105,15 @@ bool saveTuningCalibration(uint16_t lowFrequency) {
  * @brief Inicializálja a HgaReceiver objektumot.
  */
 void HgaReceiver::begin() {
-#if HGA_AUTO_TUNE_WITH_EEPROM && !HGA_TUNER_FORCE_SEARCH
+#if HGA_TUNING_EEPROM_ENABLED && (!HGA_AUTO_TUNE_ENABLED || !HGA_TUNER_IGNORE_EEPROM)
     uint16_t storedFrequency;
     if (readTuningCalibration(storedFrequency)) {
+        lowFrequency_ = storedFrequency;
+#if HGA_AUTO_TUNE_ENABLED
         autoTuner_.loadCalibration(storedFrequency);
+#endif
         goertzel_.setLowFrequency(storedFrequency);
+        calibrationLoaded_ = true;
     }
 #endif
 }
@@ -116,9 +122,9 @@ void HgaReceiver::begin() {
  * @brief A függőben lévő tuning kalibráció mentése.
  */
 void HgaReceiver::servicePendingCalibrationSave() {
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED && HGA_TUNING_EEPROM_ENABLED
     if (calibrationSavePending_) {
-        uint16_t lowFrequency = autoTuner_.lowFrequency();
+        uint16_t lowFrequency = lowFrequency_;
         if (saveTuningCalibration(lowFrequency)) {
 #ifdef __DEBUG__
             HgaDiagnostics::tuningSaved(lowFrequency);
@@ -275,11 +281,13 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     agc_.noteValidFrame(now);
 #endif
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     // A hangolás megerősítése: mivel értelmeztünk egy időt,
     // így a hangolás is helyesnek tekinthető, megtaláltuk a megfelelő frekvenciákat.
     autoTuner_.confirm();
+#if HGA_TUNING_EEPROM_ENABLED
     calibrationSavePending_ = true;
+#endif
 #endif
 }
 
@@ -399,10 +407,11 @@ void HgaReceiver::processSample(uint8_t sample) {
 
     uint32_t now = millis();
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     // Automatikus hangolás: ha az autoTuner új frekvenciát talált, frissítjük a Goertzel algoritmust.
     if (autoTuner_.push(goertzel_, now, haveTime_, lastFrameMs_)) {
-        goertzel_.setLowFrequency(autoTuner_.lowFrequency());
+        lowFrequency_ = autoTuner_.lowFrequency();
+        goertzel_.setLowFrequency(lowFrequency_);
         reset(false);
         return;
     }
@@ -475,7 +484,7 @@ void HgaReceiver::processSample(uint8_t sample) {
  */
 void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
     goertzel_.reset();
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     if (resetTuningScan) {
         autoTuner_.resetScan();
     }
@@ -543,11 +552,7 @@ uint8_t HgaReceiver::agcGainIndex() const {
  * @return Az alacsony frekvencia értéke.
  */
 uint16_t HgaReceiver::lowFrequency() const {
-#if HGA_AUTO_TUNE_WITH_EEPROM
-    return autoTuner_.lowFrequency();
-#else
-    return HGA_LOW_FREQUENCY_DEFAULT;
-#endif
+    return lowFrequency_;
 }
 
 /**
@@ -556,7 +561,7 @@ uint16_t HgaReceiver::lowFrequency() const {
  * @return true, ha a hangolás elkezdődött, különben false.
  */
 bool HgaReceiver::tuningAttempted() const {
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     return autoTuner_.attempted();
 #else
     return false;
@@ -570,8 +575,10 @@ bool HgaReceiver::tuningAttempted() const {
  * @return true, ha a hangolás megerősített, különben false.
  */
 bool HgaReceiver::tuningConfirmed(uint32_t now) const {
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     return autoTuner_.confirmed() && haveTime_ && now - lastFrameMs_ < 30000UL;
+#elif HGA_TUNING_EEPROM_ENABLED
+    return calibrationLoaded_ && haveTime_ && now - lastFrameMs_ < 30000UL;
 #else
     (void)now;
     return false;
@@ -585,7 +592,7 @@ bool HgaReceiver::tuningConfirmed(uint32_t now) const {
  * @return true, ha a hangolás keresés alatt van, különben false.
  */
 bool HgaReceiver::tuningSearching(uint32_t now) const {
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED
     return autoTuner_.searching(now, haveTime_, lastFrameMs_);
 #else
     (void)now;

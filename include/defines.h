@@ -9,22 +9,27 @@
 #define __DEBUG__
 #endif
 
-// Ha új Nanót használsz akkor érdemes a HGA_TUNER_FORCE_SEARCH-t 1-re állítani az első indításkor.
-// 1 esetén az indulás figyelmen kívül hagyja az esetlegesen az EEPROM-ba mentett frekvenciahangolást, és új keresést indít.
-// Új érvényes távirat után az új frekvenciát elmenti; utána állítsd vissza 0-ra.
-#ifndef HGA_TUNER_FORCE_SEARCH
-#define HGA_TUNER_FORCE_SEARCH 0
+// Az automatikus Goertzel-hangolás engedélyezése.
+// HGA_AUTO_TUNE_ENABLED: engedélyezi a nyugalmi frekvencia keresését és nem a HGA_LOW_FREQUENCY_DEFAULT értékét használja.
+// Ha a HGA_AUTO_TUNE_ENABLED 0, akkor a HGA_LOW_FREQUENCY_DEFAULT értékét használja az alacsony frekvenciához és az ebből számított magas frekvenciát.
+#ifndef HGA_AUTO_TUNE_ENABLED
+#define HGA_AUTO_TUNE_ENABLED 0
 #endif
 
-// Automatikus Goertzel-hangolás: az egyes Nano-példányok és az analóg alkatrészek
-// eltérései miatt a használható frekvenciapár készülékenként eltérhet. A hangolást
-// csak egy érvényes időtávirat erősíti meg; az így megerősített alsó frekvencia EEPROM-ba kerül.
-// Bekapcsolva induláskor az érvényes EEPROM-mentést használja, kivéve kényszerített kereséskor.
-//
-// A HGA_AUTO_TUNE_WITH_EEPROM 0 esetén a HGA_LOW_FREQUENCY_DEFAULT és HGA_HIGH_FREQUENCY_OFFSET_DEFAULT-al
-// számolt felső frekvenciapár marad rögzítve.
-#ifndef HGA_AUTO_TUNE_WITH_EEPROM
-#define HGA_AUTO_TUNE_WITH_EEPROM 1
+// HGA_TUNING_EEPROM_ENABLED: az EEPROM olvasás/írás engedélyezése az automatikus hangolás során.
+//  - Ha HGA_AUTO_TUNE_ENABLED 1 és megtaláltuk az alapfrekvenciát, akkor azt le is menti az EEPROM-ba.
+//     - Ha induláskor a megtalált frekvencia már az EEPROM-ban van, akkor azt nem írja újból le az EEPROM-ba, hanem egyből azt használja.
+//  - Ha HGA_AUTO_TUNE_ENABLED 0, akkor az EEPROM-ban tárolt frekvencia kerül betöltésre és azt használja.
+// Ha a HGA_TUNING_EEPROM_ENABLED 0, akkor az EEPROM-olvasás/írás nem történik meg.
+
+#ifndef HGA_TUNING_EEPROM_ENABLED
+#define HGA_TUNING_EEPROM_ENABLED 1
+#endif
+
+// Csak HGA_AUTO_TUNE_ENABLED=1 és HGA_TUNING_EEPROM_ENABLED=1 esetén van hatása.
+// 1 értékkel kihagyja az EEPROM-ban mentett frekvencia betöltését, de nem indít azonnali keresést.
+#ifndef HGA_TUNER_IGNORE_EEPROM
+#define HGA_TUNER_IGNORE_EEPROM 0
 #endif
 
 // Lépcsős automatikus erősítésszabályozás (AGC) az U1D fokozaton.

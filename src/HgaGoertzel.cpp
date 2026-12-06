@@ -4,7 +4,7 @@
  */
 #include "HgaGoertzel.h"
 
-#if HGA_AUTO_TUNE_WITH_EEPROM || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+#if HGA_AUTO_TUNE_ENABLED || HGA_TUNING_EEPROM_ENABLED || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
 /**
  * @brief Számítja ki a Goertzel-együtthatót a megadott frekvenciához.
  *
@@ -25,7 +25,7 @@ int16_t HgaGoertzel::coefficient(uint16_t frequency) {
 HgaGoertzel::HgaGoertzel() : lowCoefficient_(coefficient(HGA_LOW_FREQUENCY_DEFAULT)), highCoefficient_(coefficient(HGA_LOW_FREQUENCY_DEFAULT + HGA_HIGH_FREQUENCY_OFFSET_DEFAULT)) {}
 #endif
 
-#if HGA_AUTO_TUNE_WITH_EEPROM
+#if HGA_AUTO_TUNE_ENABLED || HGA_TUNING_EEPROM_ENABLED
 /**
  * @brief Beállítja az alacsony frekvenciát és a hozzá tartozó Goertzel-együtthatót.
  *
@@ -83,7 +83,7 @@ bool HgaGoertzel::push(uint8_t sample, int32_t &low, int32_t &high) {
     }
     hop_ = 0;
     int16_t mean = (sum_ + 20U) / 40U; // Az ablak kerekített átlaga
-#if HGA_AUTO_TUNE_WITH_EEPROM || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+#if HGA_AUTO_TUNE_ENABLED || HGA_TUNING_EEPROM_ENABLED || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
     low = energy(lowCoefficient_, mean);
     high = energy(highCoefficient_, mean);
 #else
