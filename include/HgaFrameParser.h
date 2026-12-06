@@ -1,6 +1,6 @@
 /**
  * @file HgaFrameParser.h
- * @brief EFR-táviratokat keretez és érvényes időadatot keres.
+ * @brief Érvényes EFR CP56Time2a időadatot keres.
  */
 #pragma once
 
@@ -9,7 +9,7 @@
 #include "HgaTime.h"
 
 /**
- * @brief EFR-táviratokat keretez és érvényes időadatot keres.
+ * @brief EFR-táviratokat keretez és érvényes CP56Time2a időadatot keres.
  *
  * A változó hosszúságú keret alakja: 68 L L 68, L adatbájt, additív ellenőrzőösszeg, 16.
  * Időadatként csak a 10 bájtos, 0 című keretet fogadja el; a dátum- és időmezőket bináris értékként értelmezi.
