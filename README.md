@@ -13,7 +13,7 @@ antenna → erősítés és keverés → ADC-minták → frekvenciák energiája
 ```
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
-lehetséges HGA22-vevő működését. A jelfeldolgozást és a négy párhuzamos
+lehetséges HGA22-vevő működését. A jelfeldolgozást és a három párhuzamos
 dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 
 ### A forráskód felépítése
@@ -24,7 +24,7 @@ dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 - [HgaSampling.cpp](src/HgaSampling.cpp): az ADC, az időzítők, a mintapuffer
   és a tápfeszültség mérése.
 - [HgaReceiver.cpp](src/HgaReceiver.cpp) és
-  [HgaReceiver.h](include/HgaReceiver.h): a vétel, a négy dekóder és az óra
+  [HgaReceiver.h](include/HgaReceiver.h): a vétel, a három dekóder és az óra
   állapotának összehangolása.
 - [HgaDecoder.h](include/HgaDecoder.h): egy dekóderváltozat, saját soros
   dekóderrel és táviratellenőrzővel. A változatok ugyanennek az osztálynak
@@ -127,10 +127,10 @@ L1/C1/C4 antenna-kör
   | 6 | D3 + D4 | 6,88 kΩ | 8,8 | 18,9 |
   | 7 | D2 + D3 + D4 | 6,0 kΩ | 9,8 | 19,8 |
 
-  A szabályozás a lehető legkisebb erősítésre törekszik:
-  a célhang teljesítménye (`HGA_AGC_LOW_ENERGY` / `HGA_AGC_HIGH_ENERGY`,
-  a `defines.h`-ban) alapján az alsó határ alatt kb. 2 s után növeli,
-  a felső fölött kb. 0,6 s után csökkenti az erősítést. A célhang az
+  Az első érvényes időtáviratig a szabályozás a célhang teljesítménye
+  (`HGA_AGC_LOW_ENERGY` / `HGA_AGC_HIGH_ENERGY` a `defines.h`-ban) alapján
+  az alsó határ alatt kb. 2 s után növeli, a felső fölött kb. 0,6 s után
+  csökkenti az erősítést. A célhang az
   alsó és a felső FSK-frekvencia közül az erősebb, nem a teljes váltakozó
   energia: a mérések szerint a zajszint nagyrészt nem függ az U1D
   erősítésétől, ezért a teljes energia nem követte a jelet. Jel nélkül
@@ -139,17 +139,13 @@ L1/C1/C4 antenna-kör
   ≥ 252, azonnal csökkent. Váltás után 240 ms várakozás
   és a Goertzel-ablak eldobása következik. A firmware a maximális
   erősítésről indul. A `HGA_AGC` értékét `0`-ra állítva az AGC kikapcsol,
-  és a maximális erősítés marad. A soros napló `AGC:` sora a fokozatot,
-  a simított célhang-teljesítményt (`hang`) és a váltások számát mutatja. A
-  célértékek a tesztelt készüléken mért jelszintből indultak; a jelenlegi
-  8000/16000-es sáv az első érvényes időtáviratig az energia alapján
-  szabályoz. Érvényes távirat után a vezérlő fokozatonként csökkentést
-  próbál, és két külön elfogadott időtávirattal igazolja az új fokozatot.
-  Ha 30 másodpercig nincs ilyen igazolás, visszaáll az utolsó igazolt
-  fokozatra, majd 5 perc múlva próbálkozik újra. Igazolt vételnél a
-  túl alacsony energiaszint önmagában nem növeli az erősítést; ha 30
-  másodpercig nem érkezik érvényes távirat, az AGC fokozatosan növeli azt.
-  Az ADC-levágásra adott gyors védelem ettől függetlenül mindig csökkenthet.
+  és a maximális erősítés marad. A soros napló `AGC=` mezője az aktuális
+  fokozatot mutatja. Az első érvényes távirat után az AGC nem csökkenti
+  próbaképpen a működő fokozatot, és a hangenergia alapján sem vált.
+  Ha 30 másodpercig nem érkezik érvényes távirat, legfeljebb 30 másodpercenként
+  egy fokozattal növeli az erősítést. Az ADC-levágásra adott gyors védelem
+  ettől függetlenül mindig csökkenthet; ilyen váltás után is új érvényes
+  táviratot kell keresni.
   Minden indításkor a maximális fokozatról kezdi a keresést; a megtalált AGC
   fokozatot nem menti EEPROM-ba. Így nincs rögzített 5-ös alsó korlát: a
   használható fokozatot az érvényes táviratok alapján keresi. Ha 0.
@@ -208,14 +204,15 @@ is továbbjár, így a kijelzett idő önmagában nem bizonyít friss szinkront.
 Az alsó `SNR`-érték becslés: a nagyobbik Goertzel-energiát a 40 mintás
 ablak váltakozó energiájára skálázza, majd a fennmaradó energiához
 hasonlítja. A becslés csak akkor gyűjt új mintákat, ha legalább 80 ms-ig
-folyamatosan az alacsonyabb frekvencia dominál, vagyis a vevő a táviratok
-közötti sípolást érzékeli. Az SNR kiolvasása és kijelzőfrissítése is erre
+az alacsonyabb frekvencia dominál és eléri a vivődetektor energiakritériumát.
+Ez a táviratok közötti sípolást közelíti, de zavar is kiválthatja.
+Az SNR kiolvasása és kijelzőfrissítése is erre
 az időszakra korlátozódik; a kijelző a sípolás után az utolsó értéket tartja
-meg. A kijelző 250 ms-onként ellenőrzi a sípolás állapotát. Az exponenciális
+meg. A kijelző névleg 500 ms-onként ellenőrzi a sípolás állapotát. Az exponenciális
 átlagolás mellett a kijelzett érték a frissítések között kiolvasott SNR-ek
 átlaga. A kijelzési periódus az `src/HgaDisplay.cpp` fájlban található
 `HGA_SNR_DISPLAY_UPDATE_INTERVAL_MS` konstanssal hangolható; alapértéke 1000 ms.
-Az eredmény -20 és +20 dB közé korlátozott.
+Az eredmény egész dB-re közelített és -20 és +20 dB közé korlátozott.
 A fennmaradó energia a zaj mellett
 interferenciát, torzítást és a frekvenciaváltások átmeneteit is tartalmazza,
 ezért az érték nem kalibrált rádiófrekvenciás SNR, hanem a dekódolási
@@ -370,6 +367,35 @@ az EEPROM-rekordot. Ezután állítsd vissza az értéket `0`-ra és töltsd fel
 ismét a firmware-t; a következő indulástól az elmentett párt használja
 keresés nélkül.
 
+Első hangoláskor (új vagy újrahasznált Nano esetén) ellenőrizd, hogy
+`HGA_AUTO_TUNE_WITH_EEPROM = 1` legyen; `HGA_TUNER_FORCE_SEARCH = 1`
+figyelmen kívül hagyja az EEPROM-ban esetleg már lévő frekvenciát. Hagyd a
+vevőt működni, hogy legyen ideje keresni, majd várd meg az érvényes
+időtáviratot. Ez erősíti meg a megtalált alsó, nyugalmi frekvenciát, és ekkor
+menti azt az EEPROM-ba. Ezután állítsd `HGA_TUNER_FORCE_SEARCH = 0`-ra,
+fordítsd le és töltsd fel ismét a firmware-t; ezután a mentett frekvenciát
+használja, keresés nélkül.
+
+A kényszerített keresés **nem törli** az EEPROM-ot, csak megkerüli a benne
+lévő érték betöltését. A korábbi rekord az új hangolás megerősítéséig megmarad,
+majd a mentés felülírja. Ha nem érkezik érvényes időtávirat, ne állítsd vissza
+a `HGA_TUNER_FORCE_SEARCH` értékét `0`-ra, mert a következő induláskor a régi
+rekord töltődhet be ismét.
+
+| `HGA_AUTO_TUNE_WITH_EEPROM` | `HGA_TUNER_FORCE_SEARCH` | Működés |
+|---:|---:|---|
+| `0` | `0` | Rögzített alapértelmezett frekvenciapár (`1900/2240 Hz`); nincs keresés és EEPROM-használat. |
+| `0` | `1` | Ugyanaz, mint a fenti esetben: a kényszerített keresésnek nincs hatása, mert az automatikus hangolás ki van kapcsolva. |
+| `1` | `0` | Érvényes EEPROM-rekord esetén azt használja keresés nélkül. Üres vagy érvénytelen rekordnál az alapértelmezett párral indul, majd időtávirat hiányában automatikusan keres. |
+| `1` | `1` | Induláskor figyelmen kívül hagyja az EEPROM-rekordot, és az alapértelmezett párról indulva keres. Érvényes időtávirat után megerősíti és menti az aktuális frekvenciát. Amíg `1` marad, minden újraindításkor ismét keresni fog. |
+
+Az automatikus hangolás alapértelmezett beállításai:
+`HGA_AUTO_TUNE_WITH_EEPROM = 1` és `HGA_TUNER_FORCE_SEARCH = 0`.
+Kikapcsolt automatikus hangolásnál a
+`HGA_LOW_FREQUENCY_DEFAULT` és
+`HGA_HIGH_FREQUENCY_OFFSET_DEFAULT` határozza meg a rögzített frekvenciapárt;
+alapértékeik 1900 Hz és 340 Hz.
+
 Csak egy helyes ellenőrzőösszegű és érvényes dátumú időtávirat igazolja a
 kipróbált beállítást. Egy hangos zavarójel is válhat jelöltté; az automata
 nem bizonyítja, hogy a spektrális csúcs HGA22-jel. Gyenge, elnyomott vagy a
@@ -377,19 +403,18 @@ keresési tartományon kívüli jel, illetve a feltételezettől eltérő
 hangtávolság esetén nem garantált a vétel. Ez a módszer kísérleti, a
 megépített készüléken ellenőrizni kell a vételt és a mintatúlcsordulásokat.
 
-A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE` értékét `0`-ra
+A [defines.h](include/defines.h) fájlban `HGA_AUTO_TUNE_WITH_EEPROM` értékét `0`-ra
 állítva és újrafordítva a rögzített 1900/2240 Hz-es működés áll vissza;
 alapértéke `1`. A `HGA_TUNER_FORCE_SEARCH` alapértéke `0`. A
 `HGA_AUTO_TUNE_SCORE_THRESHOLD` a normalizált csúcspontszám küszöbe,
 alapértéke `256`. Csökkentésével gyengébb hang is frekvenciajelöltté válhat;
 a dekóder energiaküszöbét ez nem változtatja.
 
-Az `HGA_DECODER_ENERGY_THRESHOLD` alapértéke `20`, amely az inverz és
-kompenzált dekóderek érzékenységét adja meg. Az `HGA_ADAPTIVE_RELAXATION_PERCENT`
-alapértéke `90` (10% lazítás), amely az adaptív döntés könnyebben azonosítja
-a magasabb frekvenciát. Nagyobb érték = szigorúbb, kisebb érték = lazább
-döntés. Erős jelszintnél (alacsony AGC) az alacsonyabb érték segít az inverz
-és kompenzált dekódereknek.
+Az `HGA_DECODER_ENERGY_THRESHOLD` alapértéke `20`, minden dekóderre érvényes
+jelenléti küszöb. Az `HGA_ADAPTIVE_RELAXATION_PERCENT` alapértéke `95`:
+az adaptív döntésnél a felső hang referenciaértékét 95%-ra csökkenti.
+Az adaptív eljárás a két hang mért szintjéhez viszonyít, de zavaros vételnél
+a referenciákat a zaj és az áthallás is befolyásolhatja.
 
 #### Vételi próba két Nanóval
 
@@ -439,7 +464,7 @@ körülmények között segít az időtáviratok dekódolásában.
 Ha a nagyobb energia ez alatt van, a vevő legfeljebb két egymást követő
 ablakon keresztül megtartja az előző döntéseket. Ez rövid jelgyengüléseken
 segíthet átjutni, de nem állítja helyre a ténylegesen elveszett biteket.
-Ha a harmadik ablak is gyenge, a program alaphelyzetbe állítja mind a négy
+Ha a harmadik ablak is gyenge, a program alaphelyzetbe állítja mind a három
 dekódert és táviratellenőrzőt; új jel esetén újrakezdi a vételt.
 
 A **Carrier** kijelzés ettől külön működik: legalább 200-as Goertzel-csúcsot
@@ -449,91 +474,43 @@ kapcsolja ki; a bemeneteket névleg 10 ms-onként ellenőrzi. Ez a jelzés
 nem bizonyítja, hogy az adó azonosítható vagy az idő dekódolható; közeli
 frekvenciájú zavar is kiválthatja.
 
-### 4. Miért van négy dekóder?
+### 4. Miért van három dekóder?
 
-A jel gyengesége, a két frekvencia eltérő erősítése és a döntések időzítése
-miatt nem mindig ugyanaz az értelmezés működik a legjobban. Ezért a program
-ugyanazokból az energiaértékekből **négy párhuzamosan futó változatot**
-készít. Nem négy külön rádiót vesznek: ugyanazokat az ADC-mintákat és
-Goertzel-eredményeket használják, de másképp alakítják őket bitekké, illetve
-más időpontban olvassák ki a bitet.
+A változatok ugyanazokat az ADC-mintákat és Goertzel-eredményeket használják,
+de eltérő döntéssel vagy időzítéssel próbálják azonosítani a biteket:
 
-Az alsó energiát `alsó`-nak, a felsőt `felső`-nek jelöljük. A következő táblázat
-egy megfelelő erősségű ablak frekvenciadöntését mutatja:
+| Jel | Döntés | Mintavételezés |
+|---|---|---|
+| A | adaptív | korai |
+| C | adaptív | szokásos |
+| E | rögzített kompenzált | korai |
 
-| Dekóder | Frekvenciadöntés | A soros dekódernek átadott bit | Időzítés |
-|---|---|---|---|
-| Normál | `felső > alsó` | igaz esetén 1, különben 0 | szokásos |
-| Fordított | `felső > alsó` | igaz esetén 0, különben 1 | szokásos |
-| Kompenzált | `felső > alsó - alsó / 3` | igaz esetén 0, különben 1 | szokásos |
-| Korai | ugyanaz, mint a kompenzáltnál | ugyanaz, mint a kompenzáltnál | egy döntéssel korábbi |
-
-Az osztás a kódban egész számos; az egyenlőség egyik `>` feltételt sem
-teljesíti. Gyenge ablaknál a fentiek helyett az előző döntés marad meg,
-legfeljebb két ablakig.
-
-#### Normál
-
-A normál változat a két energiát közvetlenül hasonlítja össze. Ha a felső
-nagyobb, 1-et ad a soros dekódernek; egyébként 0-t. Ez az egyszerű kiinduló
-változat, de ha a vevő a két frekvenciát eltérően erősíti, a nagyobb érték
-nem feltétlenül mutatja jól, melyik frekvenciát küldte az adó.
-
-#### Fordított
-
-A fordított változat **ugyanazt az energiákból hozott döntést** használja,
-mint a normál, de megcseréli a 0 és 1 értékét. Erre azért van szükség
-kísérleti lehetőségként, mert a frekvenciák és a soros logikai szintek
-megfeleltetése számít: önmagában abból, hogy az egyik frekvencia erősebb,
-még nem következik, melyiket kell logikai 1-nek tekinteni.
-
-#### Kompenzált
-
-Ez is fordított polaritással adja tovább a bitet, de **adaptívan** súlyozza
-az energiákat: a vevő a két hang lassan csökkenő csúcsszintjét követi (az alsót
-az üresjárati sípolásból, a felsőt a táviratokból, kb. 40 s felejtési idővel),
-és mindkét hangot a saját csúcsához viszonyítja:
+Az adaptív döntés a két hang lassan csökkenő csúcsenergiáját követi
+(kb. 20 másodperces lecsengési időállandó), és mindkét hangot a saját
+csúcsához viszonyítja:
 
 ```text
-felső / felső_csúcs > alsó / alsó_csúcs
+felső / (felső_csúcs * 0,95) > alsó / alsó_csúcs
 ```
 
-Amíg valamelyik csúcs nem ismert (indulás, erősítésváltás után), a korábbi
-rögzített szabályt használja. Erősítésváltáskor a csúcsok nullázódnak.
-
-A **korai** dekóder továbbra is a rögzített szabályt használja:
+Amíg valamelyik referencia 1000 alatti, az adaptív változat
+`felső > alsó - alsó / 2` alapján dönt. Erősítésváltáskor a csúcsok nullázódnak. A referenciák nem
+igazolt táviratokból tanulnak: zaj és áthallás is befolyásolhatja őket.
+Az **E** dekóder a korábban is használt rögzített szabályt tartja meg:
 
 ```text
 felső > alsó - alsó / 3
 ```
 
-Ha az állítás igaz, a soros dekóder 0-t kap; ha hamis, 1-et. Ez a
-gyakorlatban a felső energia megközelítőleg **1,5-szeres súlyozásának**
-felel meg. A cél annak ellensúlyozása, ha a vevő egyik frekvenciát
-gyengébben továbbítja. Ez kísérleti, rögzített arány, nem automatikusan
-tanuló erősítésszabályozás.
-
-Például ha `alsó = 600` és `felső = 450`, akkor a normál összehasonlítás
-szerint a felső nem nagyobb. A kompenzált feltétel viszont `450 > 400`,
-tehát igaz. Emiatt ebben a példában a fordított dekóder 1-et, a kompenzált
-pedig 0-t kap. Más energiaarány esetén természetesen egyezhetnek is.
-
-#### Korai
-
-A korai dekóder **pontosan ugyanazokat a kompenzált és fordított
-bitdöntéseket** kapja, mint a kompenzált dekóder. Az eltérés nem a
-frekvenciák súlyozásában, hanem abban van, hogy a startbit és az azt követő
-bitek értékét egy döntési lépéssel, névleg **1,25 ms-mal korábban** olvassa ki.
-
-Egy 5 ms-os bitnél ez számottevő eltérés. A korábbi olvasás az egyik jel
-esetén távolabb, a másiknál közelebb eshet az átmenet bizonytalan részéhez;
-ezért javíthatja vagy ronthatja is az eredményt. A Goertzel-ablak átfedése
-és a jelút késleltetése miatt a döntés időpontja nem azonosítható egyszerűen
-a rádiójel fizikai élével.
+Igaz frekvenciadöntésnél mindhárom dekóder 0-t, különben 1-et kap.
+A korai változatok a biteket egy döntési lépéssel, névleg **1,25 ms-mal**
+korábban olvassák. Az A és E összevetése az adaptív és rögzített szabályt,
+az A és C összevetése az időzítést vizsgálja. Az E megléte nem bizonyítja,
+hogy minden antennával megfelelő lesz; a vételhez további mérés szükséges.
 
 ### 5. A bitdöntésekből bájtok
 
-Mind a négy változat saját `HgaSerialDecoder` példányt használ. Ez a kapott
+Mind a három változat saját `HgaSerialDecoder` példányt használ. Ez a kapott
 bitdöntésekből **200 baud sebességű, 8E1** soros adatot próbál összerakni.
 Itt egy bit névleg 5 ms hosszú, ezért egy bit idejére négy, egymástól
 1,25 ms-ra lévő frekvenciadöntés jut.
@@ -555,7 +532,7 @@ hogy a bájt egy érvényes időtávirat része.
 
 ### 6. A bájtokból ellenőrzött időtávirat
 
-Minden soros dekóderhez saját `HgaFrameParser` tartozik, így a négy
+Minden soros dekóderhez saját `HgaFrameParser` tartozik, így a három
 bájtfolyam nem keveredik össze. Az ellenőrző változó hosszúságú EFR-keretet
 keres: a kezdő- és hosszmezők után az adatbájtokat, majd az additív
 ellenőrzőösszeget és a záró bájtot vizsgálja. A félbemaradt keretet két
@@ -593,7 +570,7 @@ dekóder is érvényes időt fogad, az felülírja az előzőt. Tehát mindig az
 utoljára elfogadott időtávirat számít.
 
 Az egyes frekvenciadöntések feldolgozásakor a dekóderek sorrendje:
-**normál → fordított → kompenzált → korai**. Ha ugyanabban a feldolgozási
+**adaptív korai → kompenzált → korai**. Ha ugyanabban a feldolgozási
 lépésben több dekóder is érvényes időt ad, a sorrendben utolsó sikeres
 dekóder adata marad érvényben. Különböző lépésekben az számít utolsónak,
 amelyik később adja át az érvényes táviratot.
@@ -621,9 +598,9 @@ nem biztosítja.
 
 ### Hogyan döntsük el, melyik dekóder maradjon?
 
-A soros napló `Dekóder:` sora azt mutatja, hogy indulás óta az egyes
-dekóderek hány **érvényes időtáviratot** fogadtak. Például a `komp.=26`
-és `korai=35` azt jelenti, hogy a korai változat az adott mérésben többször
+A soros napló `DEC` mezője azt mutatja, hogy indulás óta az egyes
+dekóderek hány **érvényes időtáviratot** fogadtak. Például a `C:26`
+és `E:35` azt jelenti, hogy a korai változat az adott mérésben többször
 jutott sikerre. Nem következik belőle, hogy a korai minden egyes alkalommal
 sikeres volt, amikor a kompenzált is: a számlálók nem azonosítják az egyes
 táviratokat, és több dekóder ugyanazt is elfogadhatja.
@@ -659,7 +636,7 @@ A diagnosztikai kimeneti formátum egy kompakt, **egy sor/másodperc** az
 alábbi formában:
 
 ```
-AGC=5 ADC=50-200 FSK=4500/3200 AC=1800000 OVF=2 Viv=OK FRM=42/1337 DEC=I:105 C:142 E:128
+AGC=3 ADC=54-202 FSK=300000/150000 AC=56000 R=10-48 Q=5-30 D=12 W=0 F=1900/C Viv=OK OVF=0/0/0 QP=30 REF=300000/150000 DEC=A:0 C:0 E:4
 ```
 
 Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
@@ -673,22 +650,36 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
 - **FSK=alsó/felső:** az aktuális célfrekvenciákra hangolt Goertzel-szűrők legnagyobb
   relatív energiája az időszakban. A két maximum nem feltétlenül ugyanabban az ablakban
   keletkezik, és nem kalibrált jelszint.
-- **AC=N:** az ablak teljes váltakozó energiája az időszakban (nem kalibrált érték). Az AC
-  energia és az FSK energiák aránya a vivőjelzés és az üresjárati sípolás detektálásában használt.
-  Az AC energia szintje jellemzi az összeséges jel intenzitását; alacsony AC érték zavaros
-  vagy gyenge vételre utalhat.
-- **OVF=N:** a mintavesztési (túlcsordulási) események száma az aktuális másodpercben, nem az
-  elveszett minták darabszáma. Túlcsorduláskor a firmware eldobja a függő mintákat
-  és visszaállítja a dekóderállapotokat, ezért az éppen folyamatban lévő távirat
-  megszakadhat.
+- **AC=N:** az ablak teljes váltakozó energiájának legnagyobb értéke az időszakban.
+  Ez és az FSK-maximumok nem feltétlenül egy időpontból származnak.
+- **R=min-max:** a felső hang `felső / (alsó + felső)` arányának százalékos
+  szélsőértékei, egyidejű energiákból. Névleg 101,25 ms-onként mintavételez,
+  és a 200-nál kisebb csúcsenergiájú ablakokat kihagyja.
+- **Q=min-max:** a nagyobbik hang becsült részaránya a teljes AC energiában,
+  százalékban, egyidejű mérésekből, 100%-ra korlátozva. Névleg 80 ms-onként
+  mintavételez; nem kalibrált rádiófrekvenciás SNR. R és Q esetén `0-0`
+  akkor is megjelenik, ha nem volt megfelelő mérés.
+- **D=N W=N:** a mintavételezett ablakok közül hányban tért el az adaptív és
+  a rögzített döntés, illetve hány volt a dekóder energiaküszöbe alatt.
+  Névleg 101,25 ms-onkénti mintavétel, nem az összes ablak száma.
+- **F=Hz/állapot:** a használt alsó célfrekvencia és a hangolás állapota.
+  `S`: keres, `C`: igazolt és 30 másodpercen belül érkezett időtávirat,
+  `P`: történt próbálkozás, `-`: egyik feltétel sem teljesül. A `-` önmagában
+  nem bizonyítja, hogy nincs EEPROM-ból betöltött hangolás.
+- **OVF=N/ok/fázis:** a mintavesztési események száma, az okok bitenkénti
+  összesítése (`1`: foglalt ADC, `2`: megtelt mintasor, `3`: mindkettő), és
+  a legutóbbi sorbetelés fázisa. Fázisok: `0` egyéb, `1` minták, `2` SNR,
+  `3` fejléc, `4` idő, `5` dátum, `6` diagnosztika. A fázis csak a `2` bit
+  esetén értelmezhető. Túlcsorduláskor a dekóderállapotok visszaállnak.
+- **QP=N:** a 255 mintás sor legnagyobb foglaltsága az időszakban.
 - **Viv=OK/--:** az aktuális vivőjelzés állapota (`OK` vagy `--`). A vivőjelzés
   közeli frekvenciájú zavartól is aktív lehet.
-- **FRM=N/M:** az óra vételekének száma az aktuális másodpercben (**N**) és az
-  akkumulált összeg a bekapcsolás óta (**M**). Ha több dekóder egyidejűleg vette
-  ugyanazt az időt, az **N** és **M** csak eggyel nő, mert az óra csak egyszer
-  frissül. A **DEC** számlálók viszont mutatják, hogy melyik dekóder(ek) járult(ak)
-  hozzá a vételhez, ezek külön növekednek, ha több dekóder is közreműködött.
-- **DEC=I:M C:M E:M:** az egyes dekóderek akkumulált teljesítménye a bekapcsolás óta:
-  - **I** (Inverted/Fordított): fordított bitrendű dekóder által elfogadott táviratok
-  - **C** (Compensated/Kompenzált): kompenzált dekóder által elfogadott táviratok
-  - **E** (Early/Korai): korai (előzetes) mintavételezésű dekóder által elfogadott táviratok
+- **REF=alsó/felső:** az adaptív döntés két csúcsreferenciája a legutóbbi
+  diagnosztikai mintavételnél.
+- **DEC=A:N C:N E:N:** az egyes dekóderek által indulás óta elfogadott
+  érvényes időeredmények száma; A = adaptív korai, C = adaptív normál
+  időzítéssel, E = rögzített kompenzált korai időzítéssel.
+
+A soros kiírás több rövid, nem blokkoló részletben történik, hogy ne várjon
+a teljes sor átvitelére. A diagnosztikai számítások ettől még terhelik a
+processzort; a `QP` és `OVF` mezőket a valós készüléken is ellenőrizni kell.

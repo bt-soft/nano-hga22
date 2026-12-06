@@ -7,9 +7,8 @@
  * OUTPUT LOW állásban a földre húzza az ágat (erősítés nő), INPUT állásban
  * (nagy impedancia) lekapcsolja azt. A lábat soha nem hajtjuk HIGH szintre.
  *
- * A szabályozás az érvényes időtáviratokat is figyeli: stabil vétel után
- * fokozatonként kisebb erősítést próbál, és sikertelen próbánál visszaáll
- * az utolsó igazolt fokozatra.
+ * Érvényes időtávirat után megtartja a működő fokozatot, kivéve túlvezérléskor;
+ * tartós vételkieséskor fokozatosan növeli az erősítést.
  */
 
 #include "HgaAgc.h"
@@ -50,34 +49,7 @@ void HgaAgc::noteValidFrame(uint32_t now) {
     }
     hasValidFrame_ = true;
     lastValidFrameMs_ = now;
-
-    // Ha van érvényes keret, növeljük az érvényes keretek számlálóját.
-    if (trialActive_) {
-        if (++trialValidFrames_ >= HGA_AGC_TRIAL_VALID_FRAMES) {
-            trialActive_ = false;
-            knownGoodGain_ = index_;
-            stableValidFrames_ = 0;
-            probeCooldown_ = false;
-        }
-        return;
-    }
-
-    // Ha nincs ismert jó erősítés, akkor az aktuális fokozatot tekintjük ismert jónak.
-    if (!knownGoodValid_ || knownGoodGain_ != index_) {
-        knownGoodGain_ = index_;
-        knownGoodValid_ = true;
-        stableValidFrames_ = 0;
-    }
-
-    // Ha az ismert jó erősítés már stabil, akkor nem kell növelni a próbafokozatot.
-    if (stableValidFrames_ < HGA_AGC_TRIAL_VALID_FRAMES) {
-        ++stableValidFrames_;
-    }
-
-    // Próba kérése esetén ellenőrizzük, hogy a próbafokozat indítható-e.
-    if (stableValidFrames_ >= HGA_AGC_TRIAL_VALID_FRAMES && index_ > 0 && (!probeCooldown_ || now - probeFailedMs_ >= HGA_AGC_PROBE_RETRY_MS)) {
-        probeRequested_ = true;
-    }
+    lastRecoveryMs_ = now;
 }
 
 /**
@@ -95,27 +67,10 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
     uint8_t clips = clipCount_;
     clipCount_ = 0;
 
-    // Próbafokozat időtúllépésének kezelése: ha a próbafokozat túl sokáig aktív volt és nem volt túlvezérlés, visszaállítjuk a korábban ismert jó erősítést.
-    if (trialActive_ && now - trialStartedMs_ >= HGA_AGC_TRIAL_TIMEOUT_MS && clips < HGA_AGC_CLIP_LIMIT) {
-        trialActive_ = false;
-        probeRequested_ = false;
-        probeCooldown_ = true;
-        probeFailedMs_ = now;
-        stableValidFrames_ = 0;
-        lastValidFrameMs_ = now;
-        return restoreKnownGoodGain();
-    }
-
     // Váltás után kivárjuk a tranziens lecsengését; közben a mérések érvénytelenek.
     if (holdoff_ > 0) {
         --holdoff_;
         return false;
-    }
-
-    // Próba kérése esetén indítjuk a próbafokozatot.
-    if (probeRequested_ && !trialActive_ && index_ > 0) {
-        probeRequested_ = false;
-        return decreaseGain(now);
     }
 
     // Az első érvényes mérés beállítja az átlagot, utána exponenciális átlagolás következik.
@@ -131,14 +86,14 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
     if (clips >= HGA_AGC_CLIP_LIMIT) {
         loudTicks_ = 0;
         quietTicks_ = 0;
-        return decreaseGain(now);
+        return index_ > 0 && step(-1);
     }
 
     // A célhang teljesítményének figyelése: hangos és csendes minták számlálása.
-    if (average_ > HGA_AGC_HIGH_ENERGY) {
+    if (average_ > HGA_AGC_HIGH_ENERGY && !hasValidFrame_) {
         ++loudTicks_;
         quietTicks_ = 0;
-    } else if (average_ < HGA_AGC_LOW_ENERGY && !knownGoodValid_) {
+    } else if (average_ < HGA_AGC_LOW_ENERGY && !hasValidFrame_) {
         ++quietTicks_;
         loudTicks_ = 0;
     } else {
@@ -148,25 +103,18 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
 
     // A csökkentés gyorsabb (0,6 s), a növelés lassabb (2 s).
     if (loudTicks_ >= HGA_AGC_LOUD_TICKS && index_ > 0) {
-        return decreaseGain(now);
+        return step(-1);
     }
 
     // A csendes minták esetén növelhetjük az erősítést, ha nincs ismert jó fokozat.
     if (quietTicks_ >= HGA_AGC_QUIET_TICKS && index_ < HGA_AGC_MAX_GAIN_INDEX) {
-        if (knownGoodValid_) {
-            quietTicks_ = 0;
-            return false;
-        }
         return step(+1);
     }
 
-    // Ha az ismert jó erősítés elveszett, és a keretvesztés időtúllépés történt, próbáljuk növelni az erősítést.
-    if (knownGoodValid_ && !trialActive_ && now - lastValidFrameMs_ >= HGA_AGC_FRAME_LOSS_TIMEOUT_MS) {
-        lastValidFrameMs_ = now;
-        stableValidFrames_ = 0;
-
+    // Vételkieséskor legfeljebb 30 másodpercenként keresünk nagyobb erősítéssel.
+    if (hasValidFrame_ && now - lastRecoveryMs_ >= HGA_AGC_FRAME_LOSS_TIMEOUT_MS) {
+        lastRecoveryMs_ = now;
         if (index_ < HGA_AGC_MAX_GAIN_INDEX) {
-            knownGoodGain_ = index_ + 1;
             return step(+1);
         }
     }
@@ -180,46 +128,6 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
  */
 bool HgaAgc::step(int8_t delta) {
     index_ = index_ + delta;
-    applyGain(index_);
-    holdoff_ = HGA_AGC_HOLDOFF_TICKS;
-    loudTicks_ = 0;
-    quietTicks_ = 0;
-    averageValid_ = false;
-    return true;
-}
-
-/**
- * @brief Csökkenti az erősítést, ha szükséges.
- * @param now Az aktuális idő milliszekundumban.
- * @return Igaz, ha az erősítés csökkentve lett, hamis egyébként.
- */
-bool HgaAgc::decreaseGain(uint32_t now) {
-    if (index_ == 0 || !step(-1)) {
-        return false;
-    }
-
-    // Ha a próbafokozat aktív volt, de nem sikerült, akkor leállítjuk a próbát.
-    if (knownGoodValid_ && index_ < knownGoodGain_) {
-        trialActive_ = true;
-        trialStartedMs_ = now;
-        trialValidFrames_ = 0;
-        stableValidFrames_ = 0;
-    }
-    return true;
-}
-
-/**
- * @brief Visszaállítja a korábban ismert jó erősítést.
- * @return Igaz, ha az erősítés vissza lett állítva, hamis egyébként.
- */
-bool HgaAgc::restoreKnownGoodGain() {
-
-    // Ha nincs ismert jó erősítés, vagy már a kívánt fokozat van beállítva, nem kell visszaállítani.
-    if (!knownGoodValid_ || index_ == knownGoodGain_) {
-        return false;
-    }
-
-    index_ = knownGoodGain_;
     applyGain(index_);
     holdoff_ = HGA_AGC_HOLDOFF_TICKS;
     loudTicks_ = 0;

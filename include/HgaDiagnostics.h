@@ -27,10 +27,11 @@ void sample(uint8_t value);
  * @param acEnergy Az ablak teljes váltakozó energiája.
  */
 void energy(int32_t low, int32_t high, uint32_t acEnergy);
+void decision(int32_t low, int32_t high, uint32_t lowReference, uint32_t highReference, bool adaptive, bool fixed);
 void agc(uint8_t gainIndex);
-void overflow();
-void decoded(HgaDecoderKind kind, HgaDecodeResult result);
-void acceptedTime();
+void overflow(uint8_t reason, uint8_t phase);
+void decoded(HgaDecoderKind kind);
+void tuningSaved(uint16_t lowFrequency);
 void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching);
 } // namespace HgaDiagnostics
 #endif

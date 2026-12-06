@@ -9,7 +9,7 @@
 #include "HgaDecoder.h"
 #include "HgaGoertzel.h"
 #include "defines.h"
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
 #include "HgaAutoTuner.h"
 #endif
 
@@ -130,10 +130,9 @@ class HgaReceiver {
      * @brief Feldolgozza az energiát a vevő számára.
      * @param low Az alacsony frekvenciájú komponens energiája.
      * @param high A magas frekvenciájú komponens energiája.
-     * @param acEnergy Az ablak teljes váltakozó energiája.
      * @param now Az aktuális idő milliszekundumban.
      */
-    void processEnergy(int32_t low, int32_t high, uint32_t acEnergy, uint32_t now);
+    void processEnergy(int32_t low, int32_t high, uint32_t now);
 
     /**
      * @brief Frissíti a lekevert jel SNR-becslését.
@@ -178,17 +177,17 @@ class HgaReceiver {
     /**
      * @brief A vevő EFR időjel dekódolói.
      */
-    // A fordított dekóder eltérően rendeli a 0 és 1 értéket a két frekvenciához.
-    HgaDecoder inverted_{HgaDecoderKind::INVERTED};
-    // kompenzált: figyelembe próbálja venni, ha az egyik frekvencia gyengébb;
+    // Adaptív döntés korai mintavételezéssel.
+    HgaDecoder adaptiveEarly_{HgaDecoderKind::ADAPTIVE_EARLY};
+    // Adaptív döntés szokásos mintavételezéssel.
     HgaDecoder compensated_{HgaDecoderKind::COMPENSATED};
-    // korai: a kompenzálthoz hasonló, de korábban mintavételezi a biteket.
+    // Rögzített kompenzált döntés korai mintavételezéssel.
     HgaDecoder early_{HgaDecoderKind::EARLY};
 
     // Goertzel algoritmus
     HgaGoertzel goertzel_;
 
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     HgaAutoTuner autoTuner_;
     bool calibrationSavePending_ = false;
 #endif
@@ -237,11 +236,12 @@ class HgaReceiver {
     // Hordozójel számláló
     uint8_t carrierTick_ = 0;
 
+#ifdef __DEBUG__
+    uint8_t diagnosticsTick_ = 0;
+#endif
+
     // Stream állapota
     bool streamHealthy_ = true;
-
-    // Utolsó döntés
-    bool lastDecision_ = false;
 
     // Utolsó kompenzált döntés
     bool lastCompensatedDecision_ = false;

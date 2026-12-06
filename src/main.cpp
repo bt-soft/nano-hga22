@@ -10,6 +10,9 @@
 #include "HgaSampling.h"
 #include "defines.h"
 
+// A Nano/ATmega328Psoros port sebessége.
+#define HGA_SERIAL_BAUD 115200UL
+
 // A HGA22-vevő példánya
 static HgaReceiver receiver;
 

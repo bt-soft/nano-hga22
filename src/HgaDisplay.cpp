@@ -247,8 +247,8 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
     if (updateSeconds) {
         char digits[4] = "--";
         if (valid) {
-            // Alőállítjuk a számjegyeket a formátumnak megfelelően
-            snprintf_P(digits, sizeof(digits), PSTR("%02u"), static_cast<unsigned int>(time.second));
+            digits[0] = '0' + time.second / 10;
+            digits[1] = '0' + time.second % 10;
 
             // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);

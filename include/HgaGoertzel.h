@@ -2,7 +2,7 @@
 /**
  * @file HgaGoertzel.h
  * @brief Két Goertzel-szűrővel méri az FSK két frekvenciájának energiáját.
- * A HGA_AUTO_TUNE makró engedélyezése esetén a szűrők automatikusan hangolódnak a célfrekvenciákhoz.
+ * A HGA_AUTO_TUNE_WITH_EEPROM makró engedélyezése esetén a szűrők automatikusan hangolódnak a célfrekvenciákhoz.
  */
 #pragma once
 
@@ -34,7 +34,7 @@ class HgaGoertzel {
     HgaGoertzel();
 #endif
 
-#if HGA_AUTO_TUNE || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+#if HGA_AUTO_TUNE_WITH_EEPROM || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
     /**
      * @brief Kiszámítja egy frekvencia Goertzel-együtthatóját.
      * @param frequency A frekvencia Hz-ben.
@@ -43,7 +43,7 @@ class HgaGoertzel {
     static int16_t coefficient(uint16_t frequency);
 #endif
 
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     /**
      * @brief Beállítja a két célfrekvencia együtthatóit.
      * @param frequency Az alsó célfrekencia Hz-ben.
@@ -94,7 +94,7 @@ class HgaGoertzel {
     uint8_t count_ = 0;       // A minták száma az ablakban.
     uint8_t hop_ = 0;         // A minták közötti lépésköz.
     uint16_t sum_ = 0;        // Az ablak mintáinak összege.
-#if HGA_AUTO_TUNE || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
+#if HGA_AUTO_TUNE_WITH_EEPROM || !HGA_GOERTZEL_PRECALCULATED_DEFAULTS
 #if HGA_GOERTZEL_PRECALCULATED_DEFAULTS
     int16_t lowCoefficient_ = HGA_GOERTZEL_DEFAULT_LOW_COEFFICIENT;
     int16_t highCoefficient_ = HGA_GOERTZEL_DEFAULT_HIGH_COEFFICIENT;

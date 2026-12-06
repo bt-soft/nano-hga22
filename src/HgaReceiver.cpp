@@ -8,9 +8,9 @@
  */
 #include "defines.h"
 #include <Arduino.h>
-#include <math.h>
+#include <avr/pgmspace.h>
 
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
 #include <EEPROM.h>
 #endif
 
@@ -19,7 +19,16 @@
 
 #define HGA_RECEIVER_MIN_REFERENCE 1000UL
 
-#if HGA_AUTO_TUNE
+#if HGA_ADAPTIVE_RELAXATION_PERCENT < 0 || HGA_ADAPTIVE_RELAXATION_PERCENT > 100
+#error HGA_ADAPTIVE_RELAXATION_PERCENT must be between 0 and 100
+#endif
+
+static const uint16_t snrThresholds[] PROGMEM = {
+    288, 362, 456, 574, 722, 909, 1144, 1440, 1813, 2282,
+    2873, 3617, 4553, 5732, 7216, 9084, 11436, 14396, 18124, 22817
+};
+
+#if HGA_AUTO_TUNE_WITH_EEPROM
 namespace {
 
 // EEPROM cím, ahol a tuning kalibráció tárolva van.
@@ -67,12 +76,12 @@ bool readTuningCalibration(uint16_t &lowFrequency) {
  * @brief A tuning kalibráció mentése az EEPROM-ba.
  * @param lowFrequency Az alacsony frekvencia értéke.
  */
-void saveTuningCalibration(uint16_t lowFrequency) {
+bool saveTuningCalibration(uint16_t lowFrequency) {
 
     // Ellenőrizzük, hogy a tuning kalibráció már megegyezik-e az EEPROM-ban tárolt értékkel.
     uint16_t storedFrequency;
     if (readTuningCalibration(storedFrequency) && storedFrequency == lowFrequency) {
-        return;
+        return false;
     }
 
     // Az aláírás csak az összes adat kiírása után válik érvényessé.
@@ -85,6 +94,7 @@ void saveTuningCalibration(uint16_t lowFrequency) {
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 5, tuningChecksum(lowFrequency));
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS, HGA_TUNING_MAGIC_0);
     EEPROM.update(HGA_TUNING_EEPROM_ADDRESS + 1, HGA_TUNING_MAGIC_1);
+    return true;
 }
 } // namespace
 #endif
@@ -93,7 +103,7 @@ void saveTuningCalibration(uint16_t lowFrequency) {
  * @brief Inicializálja a HgaReceiver objektumot.
  */
 void HgaReceiver::begin() {
-#if HGA_AUTO_TUNE && !HGA_TUNER_FORCE_SEARCH
+#if HGA_AUTO_TUNE_WITH_EEPROM && !HGA_TUNER_FORCE_SEARCH
     uint16_t storedFrequency;
     if (readTuningCalibration(storedFrequency)) {
         autoTuner_.loadCalibration(storedFrequency);
@@ -106,9 +116,14 @@ void HgaReceiver::begin() {
  * @brief A függőben lévő tuning kalibráció mentése.
  */
 void HgaReceiver::servicePendingCalibrationSave() {
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     if (calibrationSavePending_) {
-        saveTuningCalibration(autoTuner_.lowFrequency());
+        uint16_t lowFrequency = autoTuner_.lowFrequency();
+        if (saveTuningCalibration(lowFrequency)) {
+#ifdef __DEBUG__
+            HgaDiagnostics::tuningSaved(lowFrequency);
+#endif
+        }
         calibrationSavePending_ = false;
     }
 #endif
@@ -121,20 +136,22 @@ void HgaReceiver::servicePendingCalibrationSave() {
  */
 int8_t HgaReceiver::snrDb() const {
 
-    // Ha a jel-zaj arány nem áll rendelkezésre, vagy a jel teljesítménye nulla, -20 dB-t adunk vissza.
     if (!snrAvailable_ || snrSignalPower_ == 0) {
         return -20;
     }
-    // A zaj teljesítményének kiszámítása és a jel-zaj arány számítása.
-    uint32_t noisePower = snrNoisePower_ == 0 ? 1 : snrNoisePower_;
-    float ratio = static_cast<float>(snrSignalPower_) / noisePower;
-    float value = 10.0f * log10f(ratio);
+    if (snrNoisePower_ == 0) {
+        return 20;
+    }
 
-    // A jel-zaj arány dB-ben.
-    const float rounded = value >= 0.0f ? value + 0.5f : value - 0.5f;
-
-    // A lekerekített értéket a -20 és 20 közé korlátozzuk.
-    return constrain(rounded, -20.0f, 20.0f);
+    bool negative = snrSignalPower_ < snrNoisePower_;
+    uint32_t larger = negative ? snrNoisePower_ : snrSignalPower_;
+    uint32_t smaller = negative ? snrSignalPower_ : snrNoisePower_;
+    uint32_t ratio = (larger * 256UL) / smaller;
+    uint8_t db = 0;
+    while (db < 20 && ratio >= pgm_read_word(&snrThresholds[db])) {
+        ++db;
+    }
+    return negative ? -static_cast<int8_t>(db) : static_cast<int8_t>(db);
 }
 
 /**
@@ -217,14 +234,28 @@ bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
         return high > low - low / 2;
     }
 
-    // A szorzatok 32 biten maradnak: a >> 5 után 2·10^6-ig biztonságosan elférnek.
-    uint32_t lowValue = low > 0 ? low >> 5 : 0;
-    uint32_t highValue = high > 0 ? high >> 5 : 0;
-    
-    // Az adaptív döntés lazítása: a felső frekvencia könnyebben azonosítható
-    // ha a relaxáció > 0 (pl. 90% azt jelenti 10% lazítás).
-    uint32_t relaxedHighReference = (highReference_ >> 5) * HGA_ADAPTIVE_RELAXATION_PERCENT / 100;
-    return highValue * (lowReference_ >> 5) > lowValue * relaxedHighReference;
+    uint32_t lowValue = low > 0 ? static_cast<uint32_t>(low) : 0;
+    uint32_t highValue = high > 0 ? static_cast<uint32_t>(high) : 0;
+    uint32_t maximum = lowReference_ > highReference_ ? lowReference_ : highReference_;
+    if (lowValue > maximum) {
+        maximum = lowValue;
+    }
+    if (highValue > maximum) {
+        maximum = highValue;
+    }
+    uint8_t shift = 5;
+    while ((maximum >> shift) > 65535UL) {
+        ++shift;
+    }
+    uint16_t lowScaled = lowValue >> shift;
+    uint16_t highScaled = highValue >> shift;
+    uint16_t lowReferenceScaled = lowReference_ >> shift;
+    uint16_t highReferenceScaled = highReference_ >> shift;
+
+    // A felbontás elkerüli a 32 bites osztást és a 16 bites szorzatok túlcsordulását.
+    uint16_t relaxedHighReference = (highReferenceScaled / 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT
+                                  + ((highReferenceScaled % 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT) / 100U;
+    return static_cast<uint32_t>(highScaled) * lowReferenceScaled > static_cast<uint32_t>(lowScaled) * relaxedHighReference;
 }
 
 /**
@@ -244,11 +275,7 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     agc_.noteValidFrame(now);
 #endif
 
-#ifdef __DEBUG__
-    HgaDiagnostics::acceptedTime();
-#endif
-
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     // A hangolás megerősítése: mivel értelmeztünk egy időt,
     // így a hangolás is helyesnek tekinthető, megtaláltuk a megfelelő frekvenciákat.
     autoTuner_.confirm();
@@ -271,14 +298,11 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
     // A dekóder feldolgozása a kapott bit alapján.
     HgaDecodeResult result = decoder.push(bit, received, now, byteValue);
 
-#ifdef __DEBUG__
-    if (result != HgaDecodeResult::NONE) {
-        HgaDiagnostics::decoded(decoder.kind(), result);
-    }
-#endif
-
     // Ha a dekóder új időt talált, azt elfogadjuk és eltároljuk.
     if (result == HgaDecodeResult::TIME) {
+#ifdef __DEBUG__
+        HgaDiagnostics::decoded(decoder.kind());
+#endif
         acceptTime(received, now);
     }
 }
@@ -288,21 +312,14 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
  *
  * @param low Az alacsony frekvenciájú komponens energiája.
  * @param high A magas frekvenciájú komponens energiája.
- * @param acEnergy Az ablak teljes váltakozó energiája (0, ha nem elérhető).
  * @param now Az aktuális idő milliszekundumban.
  */
-void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, uint32_t now) {
+void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
     // A jel szintjének meghatározása a két frekvencia energiájából.
     int32_t level = low > high ? low : high;
 
-#ifdef __DEBUG__
-    if (acEnergy > 0) {
-        HgaDiagnostics::energy(low, high, acEnergy);
-    }
-#endif
-
-    bool highDecision, compensatedDecision, adaptiveDecisionValue;
+    bool compensatedDecision, adaptiveDecisionValue;
 
     // Ha a jel gyenge, a döntéseket az előző értékek alapján hozzuk meg.
     if (level < HGA_DECODER_ENERGY_THRESHOLD) {
@@ -316,7 +333,7 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, ui
         if (++weakRun_ > 2) {
 
             // A gyenge jel miatt minden dekódert alaphelyzetbe állítunk.
-            inverted_.reset();
+            adaptiveEarly_.reset();
             compensated_.reset();
             early_.reset();
             signalPresent_ = false;
@@ -326,8 +343,6 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, ui
         }
 
         // A döntéseket az előző értékek alapján hozzuk meg.
-        highDecision = lastDecision_;
-        // A kompenzált döntést az előző érték alapján hozzuk meg.
         compensatedDecision = lastCompensatedDecision_;
         adaptiveDecisionValue = lastAdaptiveDecision_;
 
@@ -341,10 +356,6 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, ui
         // A csúcsszintek csak erős jelnél frissülnek, hogy a zaj ne torzítsa őket.
         updateReferences(low, high);
 
-        // A magas frekvencia döntése
-        highDecision = high > low;
-        lastDecision_ = highDecision; // Mentjük az utolsó döntést
-
         // A kompenzált döntés
         compensatedDecision = high > low - low / 3;
         lastCompensatedDecision_ = compensatedDecision; // Mentjük az utolsó kompenzált döntést
@@ -354,8 +365,8 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t acEnergy, ui
         lastAdaptiveDecision_ = adaptiveDecisionValue;
     }
 
-    // Inverted Dekóder meghajtása (adaptív döntéssel, megfordítva)
-    feedDecoder(inverted_, !adaptiveDecisionValue, now);
+    // Adaptív döntés korai mintavételezéssel.
+    feedDecoder(adaptiveEarly_, !adaptiveDecisionValue, now);
 
     // Kompenzált Dekóder meghajtása (adaptív döntéssel)
     feedDecoder(compensated_, !adaptiveDecisionValue, now);
@@ -388,7 +399,7 @@ void HgaReceiver::processSample(uint8_t sample) {
 
     uint32_t now = millis();
 
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     // Automatikus hangolás: ha az autoTuner új frekvenciát talált, frissítjük a Goertzel algoritmust.
     if (autoTuner_.push(goertzel_, now, haveTime_, lastFrameMs_)) {
         goertzel_.setLowFrequency(autoTuner_.lowFrequency());
@@ -406,7 +417,7 @@ void HgaReceiver::processSample(uint8_t sample) {
         if (goertzel_.acEnergy(acEnergy)) {
 
             // Idle hang detektálása: az alsó hang nagyobb, mint a felső, és eléri a minimális küszöböt, valamint az AC energia arányát.
-            bool idleToneDetected = low > high && low >= 200 && low * 5UL >= acEnergy * 40UL;
+            bool idleToneDetected = low > high && low >= 200 && low * 10UL >= acEnergy * 25UL;
             if (idleToneDetected) {
                 if (idleToneTicks_ < HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS) {
                     ++idleToneTicks_;
@@ -422,6 +433,9 @@ void HgaReceiver::processSample(uint8_t sample) {
             }
             receptionPresent_ = carrierDetector_.push(low, high, acEnergy);
 
+#ifdef __DEBUG__
+            HgaDiagnostics::energy(low, high, acEnergy);
+#endif
 #if HGA_AGC
             // A célhang (idle vagy aktív) teljesítménye (a Goertzel-energia kb. 20-szorosa az ablak négyzetösszegének).
             // A csúcsérték a nagyobbik hang energiája.
@@ -429,7 +443,6 @@ void HgaReceiver::processSample(uint8_t sample) {
             bool gainChanged = agc_.update(tonePeak > 0 ? (tonePeak + 10UL) / 20U : 0, now);
 #ifdef __DEBUG__
             HgaDiagnostics::agc(agc_.gainIndex());
-            HgaDiagnostics::energy(low, high, acEnergy);
 #endif
             // Az erősítésváltás tranziense miatt a Goertzel-ablakot eldobjuk, a csúcsszintek pedig az új erősítéshez tartoznak.
             if (gainChanged) {
@@ -437,16 +450,22 @@ void HgaReceiver::processSample(uint8_t sample) {
                 lowReference_ = 0;
                 highReference_ = 0;
             }
-#else
-#ifdef __DEBUG__
-            HgaDiagnostics::energy(low, high, acEnergy);
-#endif
+#elif defined(__DEBUG__)
+            HgaDiagnostics::agc(HGA_AGC_MAX_GAIN_INDEX);
 #endif
         }
     }
 
     // Goetzel energia feldolgozása
-    processEnergy(low, high, 0, now);
+    processEnergy(low, high, now);
+
+#ifdef __DEBUG__
+    // A 81-es lépésköz a négy bitfázist felváltva mintavételezi.
+    if (++diagnosticsTick_ == 81) {
+        diagnosticsTick_ = 0;
+        HgaDiagnostics::decision(low, high, lowReference_, highReference_, lastAdaptiveDecision_, lastCompensatedDecision_);
+    }
+#endif
 }
 
 /**
@@ -456,7 +475,7 @@ void HgaReceiver::processSample(uint8_t sample) {
  */
 void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
     goertzel_.reset();
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     if (resetTuningScan) {
         autoTuner_.resetScan();
     }
@@ -475,13 +494,16 @@ void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
     weakRun_ = 0;
     carrierDetector_.reset();
     carrierTick_ = 0;
+#ifdef __DEBUG__
+    diagnosticsTick_ = 0;
+#endif
     receptionPresent_ = false;
     if (invalidateSynchronization) {
         streamHealthy_ = false;
     }
 
     // Újraindítjuk a dekódereket
-    inverted_.reset();
+    adaptiveEarly_.reset();
     compensated_.reset();
     early_.reset();
 }
@@ -521,7 +543,7 @@ uint8_t HgaReceiver::agcGainIndex() const {
  * @return Az alacsony frekvencia értéke.
  */
 uint16_t HgaReceiver::lowFrequency() const {
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     return autoTuner_.lowFrequency();
 #else
     return HGA_LOW_FREQUENCY_DEFAULT;
@@ -534,7 +556,7 @@ uint16_t HgaReceiver::lowFrequency() const {
  * @return true, ha a hangolás elkezdődött, különben false.
  */
 bool HgaReceiver::tuningAttempted() const {
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     return autoTuner_.attempted();
 #else
     return false;
@@ -548,7 +570,7 @@ bool HgaReceiver::tuningAttempted() const {
  * @return true, ha a hangolás megerősített, különben false.
  */
 bool HgaReceiver::tuningConfirmed(uint32_t now) const {
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     return autoTuner_.confirmed() && haveTime_ && now - lastFrameMs_ < 30000UL;
 #else
     (void)now;
@@ -563,7 +585,7 @@ bool HgaReceiver::tuningConfirmed(uint32_t now) const {
  * @return true, ha a hangolás keresés alatt van, különben false.
  */
 bool HgaReceiver::tuningSearching(uint32_t now) const {
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
     return autoTuner_.searching(now, haveTime_, lastFrameMs_);
 #else
     (void)now;

@@ -7,7 +7,7 @@
 
 #include "HgaAutoTuner.h"
 
-#if HGA_AUTO_TUNE
+#if HGA_AUTO_TUNE_WITH_EEPROM
 /**
  * @brief Ellenőrzi, hogy az automatikus hangolás keresési állapotban van-e.
  * @param now Az aktuális idő milliszekundumban.

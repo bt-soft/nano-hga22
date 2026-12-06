@@ -9,9 +9,9 @@
 
 /**
  * @brief A párhuzamos dekóderek azonosítói.
- * @note Az INVERTED a fordított bitrendű dekódert, a COMPENSATED a kompenzált dekódert, az EARLY az előzetes mintavételezést jelöli.
+ * @note Az ADAPTIVE_EARLY adaptív döntést és korai mintavételezést használ.
  */
-enum class HgaDecoderKind : uint8_t { INVERTED = 1, COMPENSATED = 2, EARLY = 3 };
+enum class HgaDecoderKind : uint8_t { ADAPTIVE_EARLY = 1, COMPENSATED = 2, EARLY = 3 };
 
 /**
  * @brief Egy bitdöntés feldolgozásának eredménye.
@@ -29,7 +29,7 @@ class HgaDecoder {
      * @brief Konstruktor a dekóder inicializálásához.
      * @param kind A dekóder típusa; a korai változat korábbi mintavételezést használ.
      */
-    explicit HgaDecoder(HgaDecoderKind kind) : serial_(kind == HgaDecoderKind::EARLY), kind_(kind) {}
+    explicit HgaDecoder(HgaDecoderKind kind) : serial_(kind == HgaDecoderKind::EARLY || kind == HgaDecoderKind::ADAPTIVE_EARLY), kind_(kind) {}
 
     /**
      * @brief Visszaadja a dekóder létrehozásakor megadott típusát.

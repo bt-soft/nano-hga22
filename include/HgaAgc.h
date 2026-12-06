@@ -7,9 +7,8 @@
  * OUTPUT LOW állásban a földre húzza az ágat (erősítés nő), INPUT állásban
  * (nagy impedancia) lekapcsolja azt. A lábat soha nem hajtjuk HIGH szintre.
  *
- * A szabályozás az érvényes időtáviratokat is figyeli: stabil vétel után
- * fokozatonként kisebb erősítést próbál, és sikertelen próbánál visszaáll
- * az utolsó igazolt fokozatra.
+ * Érvényes időtávirat után megtartja a működő fokozatot, kivéve túlvezérléskor;
+ * tartós vételkieséskor fokozatosan növeli az erősítést.
  */
 #pragma once
 
@@ -39,11 +38,8 @@
 #define HGA_AGC_QUIET_TICKS 200
 // Az exponenciális átlagolás osztója (kb. 0,3 s időállandó).
 #define HGA_AGC_AVERAGE_DIVISOR 32
-#define HGA_AGC_TRIAL_VALID_FRAMES 2
 #define HGA_AGC_FRAME_DEDUPE_MS 500U
-#define HGA_AGC_TRIAL_TIMEOUT_MS 30000UL
 #define HGA_AGC_FRAME_LOSS_TIMEOUT_MS 30000UL
-#define HGA_AGC_PROBE_RETRY_MS 300000UL
 /**
  * @brief Lépcsős AGC: az ADC-szint alapján választ erősítési fokozatot.
  *
@@ -106,19 +102,6 @@ class HgaAgc {
      */
     bool step(int8_t delta);
 
-    /**
-     * @brief Csökkenti az erősítést, ha szükséges.
-     * @param now Az aktuális idő milliszekundumban.
-     * @return Igaz, ha az erősítés csökkentve lett, hamis egyébként.
-     */
-    bool decreaseGain(uint32_t now);
-
-    /**
-     * @brief Visszaállítja a korábban ismert jó erősítést.
-     * @return Igaz, ha az erősítés vissza lett állítva, hamis egyébként.
-     */
-    bool restoreKnownGoodGain();
-
     uint8_t index_ = HGA_AGC_MAX_GAIN_INDEX;         // Induláskor a maximális erősítés van beállítva.
     uint8_t clipCount_ = 0;                          // A klippek (túlvezérlések) számlálója.
     uint8_t holdoff_ = 0;                            // A holdoff idő számlálója.
@@ -127,14 +110,6 @@ class HgaAgc {
     bool averageValid_ = false;                      // Az átlag érvényességét jelző flag.
     int32_t average_ = 0;                            // A simított AC-energia.
     bool hasValidFrame_ = false;                     // Van érvényes keret.
-    bool knownGoodValid_ = false;                    // A korábban ismert jó erősítés érvényessége.
-    bool trialActive_ = false;                       // Próbafokozat aktív.
-    bool probeRequested_ = false;                    // Próba kérése.
-    bool probeCooldown_ = false;                     // Próba hűtési idő.
-    uint8_t knownGoodGain_ = HGA_AGC_MAX_GAIN_INDEX; // A korábban ismert jó erősítés.
-    uint8_t trialValidFrames_ = 0;                   // A próbafokozat érvényes kereteinek száma.
-    uint8_t stableValidFrames_ = 0;                  // A stabil érvényes keretek száma.
     uint32_t lastValidFrameMs_ = 0;                  // Az utolsó érvényes keret ideje milliszekundumban.
-    uint32_t trialStartedMs_ = 0;                    // A próbafokozat kezdete milliszekundumban.
-    uint32_t probeFailedMs_ = 0;                     // Az utolsó sikertelen próba ideje milliszekundumban.
+    uint32_t lastRecoveryMs_ = 0;                    // Az utolsó keret vagy vételkeresési lépés időpontja.
 };
