@@ -7,7 +7,7 @@
 #include <Arduino.h>
 #include <Fonts/Picopixel.h>
 #include <avr/pgmspace.h>
-#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "HgaDisplay.h"
@@ -56,6 +56,17 @@ static const unsigned char PROGMEM icon_no_carrier[] = {
     0x00, 0x80, // ........#.......
     0x03, 0xC0  // ......####......
 };
+
+static char *appendNumber(char *output, uint16_t value, uint8_t minWidth) {
+    char digits[6];
+    utoa(value, digits, 10);
+    uint8_t length = strlen(digits);
+    for (uint8_t i = length; i < minWidth; ++i) {
+        *output++ = '0';
+    }
+    memcpy(output, digits, length);
+    return output + length;
+}
 
 /**
  * @brief Kirajzolja a vivőjelző ikont a kijelzőre.
@@ -129,7 +140,11 @@ static void drawFooter(bool updateAgc, uint8_t agcGainIndex, bool updateSnr, boo
         // A jel-zaj arány dB-ben (csak a szám, jobbra igazított az SNR_VALUE_END_X előtt).
         char snrText[5];
         if (valid) {
-            snprintf_P(snrText, sizeof(snrText), PSTR("%+d"), snrDb);
+            char *end = snrText;
+            *end++ = snrDb < 0 ? '-' : '+';
+            uint16_t magnitude = snrDb < 0 ? -static_cast<int16_t>(snrDb) : snrDb;
+            end = appendNumber(end, magnitude, 1);
+            *end = '\0';
         } else {
             strcpy_P(snrText, PSTR("--"));
         }
@@ -229,8 +244,10 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
         lcd.setCursor(0, 13);
         char digits[8] = "--:--";
         if (valid) {
-            // Alőállítjuk a számjegyeket a formátumnak megfelelően
-            snprintf_P(digits, sizeof(digits), PSTR("%02u:%02u"), static_cast<unsigned int>(time.hour), static_cast<unsigned int>(time.minute));
+            char *end = appendNumber(digits, time.hour, 2);
+            *end++ = ':';
+            end = appendNumber(end, time.minute, 2);
+            *end = '\0';
 
             // Ránézünk a vevőre is közben
             HgaSampling::service(receiver);
@@ -289,13 +306,20 @@ static void drawDate(const HgaTime &time, bool valid, HgaReceiver &receiver) {
     lcd.setFont();
     lcd.setCursor(0, 30);
 
-    char dateText[11] = "----.--.--";
+    char dateText[14] = "----.--.--";
     char weekday[4] = "--";
     if (valid) {
         if (time.weekday >= 1 && time.weekday <= 7) {
             memcpy_P(weekday, weekdayNames[time.weekday - 1], sizeof(weekday));
         }
-        snprintf_P(dateText, sizeof(dateText), PSTR("%04u.%02u.%02u"), static_cast<unsigned int>(time.year), static_cast<unsigned int>(time.month), static_cast<unsigned int>(time.day));
+        char *end = appendNumber(dateText, time.year, 4);
+        *end++ = '.';
+        end = appendNumber(end, time.month, 2);
+        *end++ = '.';
+        end = appendNumber(end, time.day, 2);
+        *end = '\0';
+        // A korábbi 11 bájtos puffer legfeljebb 10 karaktert jelenített meg.
+        dateText[10] = '\0';
         // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }

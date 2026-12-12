@@ -12,7 +12,7 @@
 // Debug módban 1 esetén csak a broadcast üzenetek és az elvesztésüket jelző sor jelenik meg.
 #ifdef __DEBUG__
 #ifndef HGA_DEBUG_BROADCAST_ONLY
-#define HGA_DEBUG_BROADCAST_ONLY 1
+#define HGA_DEBUG_BROADCAST_ONLY 0
 #endif
 #endif
 
@@ -20,7 +20,7 @@
 // HGA_AUTO_TUNE_ENABLED: engedélyezi a nyugalmi frekvencia keresését és nem a HGA_LOW_FREQUENCY_DEFAULT értékét használja.
 // Ha a HGA_AUTO_TUNE_ENABLED 0, akkor a HGA_LOW_FREQUENCY_DEFAULT értékét használja az alacsony frekvenciához és az ebből számított magas frekvenciát.
 #ifndef HGA_AUTO_TUNE_ENABLED
-#define HGA_AUTO_TUNE_ENABLED 0
+#define HGA_AUTO_TUNE_ENABLED 1
 #endif
 
 // HGA_TUNING_EEPROM_ENABLED: az EEPROM olvasás/írás engedélyezése az automatikus hangolás során.
