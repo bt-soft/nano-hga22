@@ -10,5 +10,16 @@
 HgaDecodeResult HgaDecoder::push(bool bit, HgaTime &time, uint32_t now, uint8_t &byteValue) {
     if (!serial_.push(bit, byteValue))
         return HgaDecodeResult::NONE;
-    return parser_.push(byteValue, time, now) ? HgaDecodeResult::TIME : HgaDecodeResult::BYTE;
+    if (parser_.push(byteValue, time, now)) {
+        return HgaDecodeResult::TIME;
+    }
+#ifdef __DEBUG__
+    if (parser_.broadcastReady()) {
+        return HgaDecodeResult::BROADCAST;
+    }
+    if (parser_.broadcastAddressReady()) {
+        return HgaDecodeResult::BROADCAST_ADDRESS;
+    }
+#endif
+    return HgaDecodeResult::BYTE;
 }

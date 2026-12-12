@@ -9,6 +9,13 @@
 #define __DEBUG__
 #endif
 
+// Debug módban 1 esetén csak a broadcast üzenetek és az elvesztésüket jelző sor jelenik meg.
+#ifdef __DEBUG__
+#ifndef HGA_DEBUG_BROADCAST_ONLY
+#define HGA_DEBUG_BROADCAST_ONLY 1
+#endif
+#endif
+
 // Az automatikus Goertzel-hangolás engedélyezése.
 // HGA_AUTO_TUNE_ENABLED: engedélyezi a nyugalmi frekvencia keresését és nem a HGA_LOW_FREQUENCY_DEFAULT értékét használja.
 // Ha a HGA_AUTO_TUNE_ENABLED 0, akkor a HGA_LOW_FREQUENCY_DEFAULT értékét használja az alacsony frekvenciához és az ebből számított magas frekvenciát.

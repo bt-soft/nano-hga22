@@ -40,8 +40,10 @@ struct Diagnostics {
 
 // A diagnosztikai adatok másodpercenkénti gyűjtéséhez használt struktúra
 static Diagnostics diagnostics = {};
+#if !HGA_DEBUG_BROADCAST_ONLY
 // A soros port megjelenítése során használt diagnosztikai adatok
 static Diagnostics diagnosticsReport = {};
+#endif
 
 // A diagnosztikai időzítő kezdőértéke
 static uint32_t diagnosticsStartMs = 0;
@@ -49,9 +51,23 @@ static uint8_t reportStep = 0;
 static uint16_t tuningSavedFrequency = 0;
 static bool tuningSavePending = false;
 
+// Broadcast keret diagnosztikai adatai
+static uint8_t broadcastData[16];
+static uint8_t broadcastLength = 0;
+static uint8_t broadcastControl = 0;
+static uint32_t broadcastMs = 0;
+static uint16_t broadcastDropped = 0;
+static bool broadcastSeen = false;
+static bool broadcastPending = false;
+static uint32_t broadcastAddressMs = 0;
+static uint16_t broadcastAddressesPending = 0;
+static uint8_t broadcastAddressControl = 0;
+static uint8_t broadcastAddressLength = 0;
+static bool broadcastAddressSeen = false;
+
 uint16_t adaptiveEarlyDecoderAccumulated; // Az összesített sikeres korai adaptív dekóder számláló
-uint16_t compensatedDecoderAccumulated; // Az összesített sikeres kompenzált dekóder számláló
-uint16_t earlyDecoderAccumulated;       // Az összesített sikeres korai dekóder számláló
+uint16_t compensatedDecoderAccumulated;   // Az összesített sikeres kompenzált dekóder számláló
+uint16_t earlyDecoderAccumulated;         // Az összesített sikeres korai dekóder számláló
 
 /**
  * @brief Inicializálja a diagnosztikai információkat.
@@ -156,6 +172,44 @@ void decoded(HgaDecoderKind kind) {
     }
 }
 
+void broadcastAddress(uint8_t control, uint8_t length, uint32_t now) {
+    if (broadcastAddressSeen && now - broadcastAddressMs < 100UL
+        && control == broadcastAddressControl && length == broadcastAddressLength) {
+        return;
+    }
+    broadcastAddressMs = now;
+    broadcastAddressControl = control;
+    broadcastAddressLength = length;
+    broadcastAddressSeen = true;
+    if (broadcastAddressesPending != UINT16_MAX) {
+        ++broadcastAddressesPending;
+    } else if (broadcastDropped != UINT16_MAX) {
+        ++broadcastDropped;
+    }
+}
+
+void broadcast(uint8_t control, const uint8_t *data, uint8_t length, uint32_t now) {
+    bool duplicate = broadcastSeen && now - broadcastMs < 100UL && control == broadcastControl && length == broadcastLength;
+    for (uint8_t i = 0; duplicate && i < length; ++i) {
+        duplicate = data[i] == broadcastData[i];
+    }
+    if (duplicate) {
+        return;
+    }
+    if (broadcastPending) {
+        ++broadcastDropped;
+        return;
+    }
+    for (uint8_t i = 0; i < length; ++i) {
+        broadcastData[i] = data[i];
+    }
+    broadcastControl = control;
+    broadcastLength = length;
+    broadcastMs = now;
+    broadcastSeen = true;
+    broadcastPending = true;
+}
+
 void tuningSaved(uint16_t lowFrequency) {
     tuningSavedFrequency = lowFrequency;
     tuningSavePending = true;
@@ -171,6 +225,14 @@ void tuningSaved(uint16_t lowFrequency) {
  * @param tuningSearching A hangolás keresésének állapota.
  */
 void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttempted, bool tuningConfirmed, bool tuningSearching) {
+#if HGA_DEBUG_BROADCAST_ONLY
+    (void)now;
+    (void)carrier;
+    (void)lowFrequency;
+    (void)tuningAttempted;
+    (void)tuningConfirmed;
+    (void)tuningSearching;
+#else
     if (reportStep == 0 && now - diagnosticsStartMs >= 1000UL) {
         diagnostics.carrier = carrier;
         diagnostics.frequency = lowFrequency;
@@ -195,6 +257,29 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         tuningSavePending = false;
         return;
     }
+#endif
+    if (reportStep == 0 && broadcastAddressesPending && Serial.availableForWrite() >= 32) {
+        Serial.println(F("Broadcast cím: FF FF"));
+        --broadcastAddressesPending;
+        return;
+    }
+    if (reportStep == 0 && broadcastPending && Serial.availableForWrite() >= 32) {
+        Serial.print(F("Broadcast: "));
+        for (uint8_t i = 0; i < broadcastLength; ++i) {
+            uint8_t b = broadcastData[i];
+            Serial.write(b >= 0x20 && b <= 0x7E ? b : '.');
+        }
+        Serial.println();
+        broadcastPending = false;
+        return;
+    }
+    if (reportStep == 0 && broadcastDropped && Serial.availableForWrite() >= 32) {
+        Serial.print(F("Elveszett broadcast: "));
+        Serial.println(broadcastDropped);
+        broadcastDropped = 0;
+        return;
+    }
+#if !HGA_DEBUG_BROADCAST_ONLY
     if (reportStep == 0 || Serial.availableForWrite() < 32) {
         return;
     }
@@ -202,49 +287,74 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
     // Egy lépés legfeljebb 32 bájtot ír, így nem vár a soros pufferre.
     switch (reportStep++) {
         case 1:
-            Serial.print(F("AGC=")); Serial.print(diagnosticsReport.agcIndex);
-            Serial.print(F(" ADC=")); Serial.print(diagnosticsReport.adcMin);
-            Serial.print('-'); Serial.print(diagnosticsReport.adcMax);
+            Serial.print(F("AGC="));
+            Serial.print(diagnosticsReport.agcIndex);
+            Serial.print(F(" ADC="));
+            Serial.print(diagnosticsReport.adcMin);
+            Serial.print('-');
+            Serial.print(diagnosticsReport.adcMax);
             break;
         case 2:
-            Serial.print(F(" FSK=")); Serial.print(diagnosticsReport.lowMax);
-            Serial.print('/'); Serial.print(diagnosticsReport.highMax);
+            Serial.print(F(" FSK="));
+            Serial.print(diagnosticsReport.lowMax);
+            Serial.print('/');
+            Serial.print(diagnosticsReport.highMax);
             break;
         case 3:
-            Serial.print(F(" AC=")); Serial.print(diagnosticsReport.acEnergyMax);
-            Serial.print(F(" R=")); Serial.print(diagnosticsReport.hasRatio ? diagnosticsReport.ratioMin : 0);
-            Serial.print('-'); Serial.print(diagnosticsReport.ratioMax);
+            Serial.print(F(" AC="));
+            Serial.print(diagnosticsReport.acEnergyMax);
+            Serial.print(F(" R="));
+            Serial.print(diagnosticsReport.hasRatio ? diagnosticsReport.ratioMin : 0);
+            Serial.print('-');
+            Serial.print(diagnosticsReport.ratioMax);
             break;
         case 4:
-            Serial.print(F(" Q=")); Serial.print(diagnosticsReport.hasQuality ? diagnosticsReport.qualityMin : 0);
-            Serial.print('-'); Serial.print(diagnosticsReport.qualityMax);
-            Serial.print(F(" D=")); Serial.print(diagnosticsReport.disagreements);
-            Serial.print(F(" W=")); Serial.print(diagnosticsReport.weakWindows);
+            Serial.print(F(" Q="));
+            Serial.print(diagnosticsReport.hasQuality ? diagnosticsReport.qualityMin : 0);
+            Serial.print('-');
+            Serial.print(diagnosticsReport.qualityMax);
+            Serial.print(F(" D="));
+            Serial.print(diagnosticsReport.disagreements);
+            Serial.print(F(" W="));
+            Serial.print(diagnosticsReport.weakWindows);
             break;
         case 5:
-            Serial.print(F(" F=")); Serial.print(diagnosticsReport.frequency);
-            Serial.print('/'); Serial.print(diagnosticsReport.tuning);
-            Serial.print(F(" Viv=")); Serial.print(diagnosticsReport.carrier ? F("OK") : F("--"));
+            Serial.print(F(" F="));
+            Serial.print(diagnosticsReport.frequency);
+            Serial.print('/');
+            Serial.print(diagnosticsReport.tuning);
+            Serial.print(F(" Viv="));
+            Serial.print(diagnosticsReport.carrier ? F("OK") : F("--"));
             break;
         case 6:
-            Serial.print(F(" OVF=")); Serial.print(diagnosticsReport.overflows);
-            Serial.print('/'); Serial.print(diagnosticsReport.overflowReason);
-            Serial.print('/'); Serial.print(diagnosticsReport.overflowPhase);
-            Serial.print(F(" QP=")); Serial.print(diagnosticsReport.queuePeak);
+            Serial.print(F(" OVF="));
+            Serial.print(diagnosticsReport.overflows);
+            Serial.print('/');
+            Serial.print(diagnosticsReport.overflowReason);
+            Serial.print('/');
+            Serial.print(diagnosticsReport.overflowPhase);
+            Serial.print(F(" QP="));
+            Serial.print(diagnosticsReport.queuePeak);
             break;
         case 7:
-            Serial.print(F(" REF=")); Serial.print(diagnosticsReport.lowReference);
-            Serial.print('/'); Serial.print(diagnosticsReport.highReference);
+            Serial.print(F(" REF="));
+            Serial.print(diagnosticsReport.lowReference);
+            Serial.print('/');
+            Serial.print(diagnosticsReport.highReference);
             break;
         case 8:
-            Serial.print(F(" DEC=A:")); Serial.print(diagnosticsReport.decoderTotals[0]);
-            Serial.print(F(" C:")); Serial.print(diagnosticsReport.decoderTotals[1]);
+            Serial.print(F(" DEC=A:"));
+            Serial.print(diagnosticsReport.decoderTotals[0]);
+            Serial.print(F(" C:"));
+            Serial.print(diagnosticsReport.decoderTotals[1]);
             break;
         case 9:
-            Serial.print(F(" E:")); Serial.println(diagnosticsReport.decoderTotals[2]);
+            Serial.print(F(" E:"));
+            Serial.println(diagnosticsReport.decoderTotals[2]);
             reportStep = 0;
             break;
     }
+#endif
 }
 } // namespace HgaDiagnostics
 #endif

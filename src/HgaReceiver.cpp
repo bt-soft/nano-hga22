@@ -23,10 +23,7 @@
 #error HGA_ADAPTIVE_RELAXATION_PERCENT must be between 0 and 100
 #endif
 
-static const uint16_t snrThresholds[] PROGMEM = {
-    288, 362, 456, 574, 722, 909, 1144, 1440, 1813, 2282,
-    2873, 3617, 4553, 5732, 7216, 9084, 11436, 14396, 18124, 22817
-};
+static const uint16_t snrThresholds[] PROGMEM = {288, 362, 456, 574, 722, 909, 1144, 1440, 1813, 2282, 2873, 3617, 4553, 5732, 7216, 9084, 11436, 14396, 18124, 22817};
 
 #if HGA_TUNING_EEPROM_ENABLED
 namespace {
@@ -259,8 +256,7 @@ bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
     uint16_t highReferenceScaled = highReference_ >> shift;
 
     // A felbontás elkerüli a 32 bites osztást és a 16 bites szorzatok túlcsordulását.
-    uint16_t relaxedHighReference = (highReferenceScaled / 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT
-                                  + ((highReferenceScaled % 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT) / 100U;
+    uint16_t relaxedHighReference = (highReferenceScaled / 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT + ((highReferenceScaled % 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT) / 100U;
     return static_cast<uint32_t>(highScaled) * lowReferenceScaled > static_cast<uint32_t>(lowScaled) * relaxedHighReference;
 }
 
@@ -313,6 +309,16 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
 #endif
         acceptTime(received, now);
     }
+#ifdef __DEBUG__
+    // Ha a dekóder broadcast cím üzenetet talált (A1 = 0xFF, A2 = 0xFF), azt is megjelenítjük a logban.
+    else if (result == HgaDecodeResult::BROADCAST_ADDRESS) {
+        HgaDiagnostics::broadcastAddress(decoder.broadcastControl(), decoder.broadcastLength(), now);
+    }
+    // Ha a dekóder broadcast üzenetet talált, azt is megjelenítjük a logban.
+    else if (result == HgaDecodeResult::BROADCAST) {
+        HgaDiagnostics::broadcast(decoder.broadcastControl(), decoder.broadcastData(), decoder.broadcastLength(), now);
+    }
+#endif
 }
 
 /**
@@ -551,9 +557,7 @@ uint8_t HgaReceiver::agcGainIndex() const {
  *
  * @return Az alacsony frekvencia értéke.
  */
-uint16_t HgaReceiver::lowFrequency() const {
-    return lowFrequency_;
-}
+uint16_t HgaReceiver::lowFrequency() const { return lowFrequency_; }
 
 /**
  * @brief Ellenőrzi, hogy a hangolás megkezdődött-e.

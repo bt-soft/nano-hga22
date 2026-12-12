@@ -5,11 +5,12 @@
 A vevő nem közvetlenül egy kész időadatot kap az antennáról. A ferritantenna
 és az analóg áramkör rádiójelet vesz, a Nano pedig ennek egy feldolgozott
 változatából lépésenként állítja elő a biteket, a bájtokat és végül az
-időtáviratot:
+időtáviratot. Debug módban a broadcast című táviratokat is figyeli:
 
 ```text
-antenna → erősítés és keverés → ADC-minták → frekvenciák energiája
+antenna → szűrés, erősítés és keverés → ADC-minták → frekvenciák energiája
         → bitdöntések → soros bájtok → távirat ellenőrzése → óra
+                                                         ↘ broadcast napló
 ```
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
@@ -51,10 +52,10 @@ helyettesítik a megépített készülék mérését. A korábbi mérési eredm�
 ```text
 L1/C1/C4 antenna-kör
   → Q2 RF-forráskövető
-  → U1B RF-erősítő
+  → U1B frekvenciafüggő RF-erősítő
   → Q1 kapcsolós keverő ← D9, 133,333 kHz
-  → két RC-aluláteresztő
-  → U1A IF-erősítő
+  → terhelt RC-szűrőhálózat
+  → U1A puffer
   → U1D erősítő
   → A0 ADC
 ```
@@ -68,13 +69,24 @@ L1/C1/C4 antenna-kör
   főként impedanciát illeszt. A jelet a C7 = 22 nF csatolja az U1B
   bemenetére, amelyet az R8 = 100 kΩ a Vref-re előfeszít.
 
-- **U1B RF-erősítő:** MCP604 neminvertáló fokozat. R12 = 100 kΩ a
-  kimenet és a negatív bemenet közötti visszacsatolás, R10 = 1,5 kΩ
-  a negatív bemenetről Vref-re csatlakozik; az ideális, kisfrekvenciás
-  erősítés így kb. 67,7-szeres. Ez nem MFB-sávszűrő. Az MCP604 kb.
-  2,8 MHz-es erősítés-sávszélesség szorzója alapján a 67,7-szeres
-  beállításhoz tartozó becsült zárt hurkú sávszélesség csak kb. 41 kHz;
-  a kb. 135 kHz-es vivőn a tényleges erősítés már kisebb és mérendő.
+- **U1B RF-sávkiemelő:** MCP604 neminvertáló fokozat. A kimenet és a
+  negatív bemenet között R12 = 22 kΩ és C14 = 33 pF párhuzamos,
+  a negatív bemenet és Vref között R10 = 1,5 kΩ és C15 = 1 nF soros.
+  Ez frekvenciafüggő visszacsatolást ad: a kiemelési sáv két oldalán
+  az ideális erősítés az egységnyi érték felé tart, ezért nem teljesen
+  elnyomó zárósávú sávszűrő.
+
+  Az R10–C15 és R12–C14 egyedi RC-sarokfrekvenciái `1 / (2πRC)`
+  alapján kb. **106,1 kHz** és **219,2 kHz**; ezek nem az egész
+  fokozat −3 dB-es határai. Ideális műveleti erősítőt és kis
+  forrásimpedanciát feltételezve a csúcserősítés kb. **10,88×**
+  **152,6 kHz**-en, a csúcshoz viszonyított −3 dB-es határok kb.
+  **59,9 kHz és 388,0 kHz**. A 135,6 kHz-es példafrekvencián az
+  ideális erősítés kb. **10,82×**. A C7 = 22 nF és R8 = 100 kΩ bemeneti
+  csatolás önálló, kis forrásimpedanciával számított sarka kb. **72 Hz**.
+  Az MCP604 véges, tipikusan kb. 2,8 MHz-es erősítés-sávszélesség
+  szorzója, Q2 kimeneti impedanciája és az alkatrészek parazitái a
+  valós RF-átvitelt befolyásolják; az értékek nem helyettesítik a mérést.
   A kimenetet a C6 = 10 nF és az R1 = 2,2 kΩ csatolja Q1 drainjére.
 
 - **Q1 keverő:** a BS170 source-a földön van, gate-jét a Nano D9
@@ -86,19 +98,45 @@ L1/C1/C4 antenna-kör
   az ezt követő aluláteresztők engedik tovább; nincs külön rejtett
   frekvenciaeltoló fokozat.
 
-- **Keverő utáni szűrés és U1A:** két passzív RC-aluláteresztő következik:
-  R6 = R7 = 4,7 kΩ, C5 = C8 = 4,7 nF. Egy-egy pólusuk ideálisan kb.
-  7,2 kHz. Mivel a tagok puffer nélkül követik egymást, egymást
-  terhelik; a tényleges kaszkádátvitel és az aliasgátlás mérendő.
-  C9 = 100 nF csatolja a jelet az U1A bemenetére,
-  az R9 = 10 kΩ Vref-re előfeszíti. U1A-nál R13 = 100 kΩ a
-  visszacsatolás, R11 = 2,2 kΩ Vref-re csatlakozik; a névleges
-  kisfrekvenciás erősítés kb. 46,5-szeres. A két különállónak feltételezett
-  RC-pólus együttes csillapítása 4 kHz-en csak kb. 2,3 dB, ezért az aliasgátlást
-  mérés nélkül nem szabad elegendőnek tekinteni.
+- **Keverő utáni szűrés és U1A:** Q1 drainje után R6 = 4,7 kΩ, majd
+  R7 = 4,7 kΩ következik. Az első ellenállás után C5 = 4,7 nF, a
+  második után C8 = 4,7 nF vezet földre. C9 = 100 nF csatolja a jelet
+  U1A neminvertáló bemenetére, amelyet R9 = 10 kΩ Vref-re előfeszít;
+  ugyanerről a bemenetről C16 = 100 nF és R11 = 2,2 kΩ sorosan Vref-re
+  csatlakozik.
+
+  U1A negatív bemenete az R13 = 100 kΩ és C17 = 470 pF párhuzamos
+  visszacsatolásán át a kimenethez kapcsolódik. Ideális bemenetű
+  műveleti erősítőt feltételezve U1A **egységerősítésű puffer**, nem
+  46,5-szeres erősítő. R13 és C17 önmagukban számított kb. 3,39 kHz-es
+  RC-értéke nem ennek a puffernek a −3 dB-es határa.
+
+  Az R6–C5 és R7–C8 párok külön-külön kb. **7,20 kHz**-es RC-sarka
+  nem azonos a teljes, terhelt hálózat határával. A ténylegesen
+  összekötött RC-hálózatot ideális, nulla impedanciájú Q1-drainfeszültségről
+  meghajtva, Vref-et váltakozóáramú földnek és U1A-t ideális puffernek
+  tekintve a számított átvitel:
+
+  | Frekvencia | U1A kimenet / Q1-drain | A csúcshoz viszonyítva |
+  |------------|------------------------|------------------------|
+  | 45 Hz | kb. 0,224× | −3 dB |
+  | 140 Hz, csúcs | kb. 0,317× | 0 dB |
+  | 515 Hz | kb. 0,224× | −3 dB |
+  | 1900 Hz | kb. 0,157× | −6,14 dB |
+  | 2240 Hz | kb. 0,153× | −6,32 dB |
+
+  A modellben a csúcshoz tartozó −3 dB-es határok tehát kb. **45 Hz**
+  és **515 Hz**. A firmware 1900/2240 Hz-es alapfrekvenciái e határok
+  fölött vannak, bár a két hang közötti számított eltérés csak kb.
+  0,18 dB. Ezek nem a teljes vevő mért átviteli értékei: Q1 kapcsolása,
+  C6 és R1 forrásimpedanciája, az alkatrésztűrések és a nem ideális
+  műveleti erősítő módosítják őket. A jelút erősítését és az
+  aliasgátlást a megépített kapcsoláson ellenőrizni kell.
 
 - **U1D erősítő:** C10 = 100 nF csatolja U1A kimenetét U1D
-  neminvertáló bemenetére; R14 = 47 kΩ Vref-re előfeszít. Az U1D
+  neminvertáló bemenetére; R14 = 47 kΩ Vref-re előfeszít. Ez a csatolás
+  kis forrásimpedanciával kb. **33,9 Hz**-es felüláteresztő sarkot ad.
+  Az U1D
   kimenetét R21 = 47 kΩ köti a negatív bemenethez, amelyet R20 = 47 kΩ
   köt Vref-re. A negatív bemenetről C11 = 100 nF vezet a három kapcsolt
   ellenállásághoz: R15 = 47 kΩ a D2-re, R16 = 22 kΩ a D3-ra,
@@ -239,12 +277,14 @@ frekvencia közötti váltás hordozza. Ezt úgy lehet elképzelni, mintha két
 különböző magasságú hang váltakozna. A vevő feladata megállapítani, hogy
 egy adott időszakban melyik „hang” volt erősebb.
 
-A rádiófrekvenciás jelet az U1B erősíti, majd a Q1 kapcsolós keverő a Nano
-D9 lábáról érkező helyi négyszögjellel keveri. 16 MHz-es Nano-órajelet és
+A rádiófrekvenciás jelet az U1B frekvenciafüggően erősíti, majd a Q1
+kapcsolós keverő a Nano D9 lábáról érkező helyi négyszögjellel keveri.
+16 MHz-es Nano-órajelet és
 `OCR1A = 59` értéket feltételezve a keverőjel névleges frekvenciája
-133 333,33 Hz. A keverés különbségi frekvenciája ezután a két RC-szűrőn,
-az U1A és U1D fokozaton át az A0 bemenetre jut. Nincs külön digitális vagy
-analóg fokozat, amely egy előre megadott IF-re hangolná a jelet.
+133 333,33 Hz. A keverés különbségi frekvenciája ezután a passzív
+szűrőhálózaton, az U1A pufferen és az U1D fokozaton át az A0 bemenetre
+jut. Ezek a szűrők az átvitelt módosítják, de nem keverik át a jelet
+egy másik, rögzített középfrekvenciára.
 
 A korábban példaként feltételezett 135 430 és 135 770 Hz-es vivők esetén
 a különbségi frekvencia 2097 és 2437 Hz lenne. Ez a példa nem a programban
@@ -551,7 +591,7 @@ időzítése szerint kiválasztott döntést használja. A paritás felismerhet
 bizonyos bithibákat, de nem javítja ki őket, és önmagában nem bizonyítja,
 hogy a bájt egy érvényes időtávirat része.
 
-### 6. A bájtokból ellenőrzött időtávirat
+### 6. A bájtokból idő- és broadcast távirat
 
 Minden soros dekóderhez saját `HgaFrameParser` tartozik, így a három
 bájtfolyam nem keveredik össze. Az ellenőrző változó hosszúságú EFR-keretet
@@ -572,14 +612,18 @@ További források:
 - [HGA22 modulációs spektrum megfigyelése](https://klubnl.pl/rsgb_lf_group-archives/cgi-bin/mesg.cgi?a=rsgb_lf_group&i=F0D5D60642534150BC5B5EF194055871%40White):
   a nyugalmi vivőt 135,43 kHz-en, a távirat alatti kitérést 135,77 kHz-en írja le.
 
-Ezért három különböző állapotot érdemes megkülönböztetni:
+Ezért a következő állapotokat érdemes megkülönböztetni:
 
 1. **Carrier:** a keresett frekvenciák környékén tartós jel látható.
 2. **Elfogadott bájt:** egy soros dekóder startbitet, paritást és stopbitet
    tekintve megfelelő bájtot állított elő.
 3. **Érvényes időtávirat:** a teljes keret és az időadatok ellenőrzése is sikeres.
+4. **Broadcast cím:** a fejléc után mindkét címbájt `FF`; ez még nem
+   bizonyítja, hogy a teljes keret érvényes.
+5. **Érvényes broadcast keret:** az ellenőrzőösszeg és a záró bájt is megfelelő.
 
-Csak a harmadik állítja be az órát. A kijelzett idő vételkieséskor is
+Csak az érvényes időtávirat állítja be az órát; a broadcast üzenet nem.
+A kijelzett idő vételkieséskor is
 továbbjár a Nano időalapja szerint, ezért egy korábban beállított idő
 látható maradhat akkor is, ha később átmenetileg nincs szinkron.
 
@@ -601,21 +645,48 @@ találatot elérőt, és nem hasonlítja össze az általuk kapott időadatokat.
 A távirat ellenőrzése csökkenti a hibás adatok elfogadásának esélyét, de
 nem bizonyítja, hogy az elfogadott idő minden körülmények között helyes.
 
-### Fogad-e a vevő más táviratokat is?
+### Broadcast táviratok
 
 A soros dekóderek nem csak időadatok bájtjait tudják előállítani: minden,
 a beállított 200 baud és 8E1 formátum szerint vett, a paritás- és
 stopbitellenőrzésnek megfelelő bájtot továbbadnak. A jelenlegi
-[HgaFrameParser](include/HgaFrameParser.h) azonban kizárólag érvényes
-időtáviratot ad vissza; más üzenetek tartalmát nem teszi elérhetővé.
+[HgaFrameParser](include/HgaFrameParser.h) az időtáviratok mellett debug
+módban a `FF FF` című broadcast táviratokat is ellenőrzi.
 
-A keretkezelés a `68 L L 68` kezdetű, változó hosszúságú kereteknél
-3–19 adatbájtos hosszat kezel, az időtávirat elfogadásához viszont külön
-10 bájtos hosszt és nulla címet követel meg. Más táviratok használatához
-a keretellenőrzőt és a kimeneti felületet bővíteni kellene, valamint a
-konkrét üzenettípusok formátumát is ismerni kell. Az eltérő keretformátumú
-vagy az ezen a hossztartományon kívüli üzenetek vételét a jelenlegi kód
-nem biztosítja.
+A keret szerkezete `68 L L 68 C A1 A2 [adatok] összeg 16`, ahol `L`
+a vezérlőbájt, a két címbájt és az adatmező együttes hossza; a `68` és
+`16` értékek hexadecimálisak. A program
+3–19 bájtos `L` értéket fogad el, így az adatmező 0–16 bájt lehet.
+Az összeg a `C` bájttól az adatmező végéig vett bájtok összegének alsó
+8 bitje.
+
+Debug módban az `A1 = A2 = FF` cím a teljes keret beérkezése előtt,
+külön sorban megjelenik. Ehhez a fejlécnek és a címbájtoknak sikeresen
+dekódolódniuk kell, de a keret a jelzés után is lehet hibás vagy
+félbeszakadhat:
+
+```text
+Broadcast cím: FF FF
+```
+
+Ha a teljes keret ellenőrzőösszege és záró bájtja is megfelelő, az
+adatmező egy további sorban látható, például:
+
+```text
+Broadcast: DCF49 TEST
+```
+
+A nyomtatható ASCII-bájtok jelennek meg, a többit pont helyettesíti; az
+üres adatmező után csak a `Broadcast: ` előtag látszik. Egyedül a cím
+felismerése nem garantálja a második sort.
+
+A három dekóder közeli azonos találatait a program összevonja: a
+címjelzésnél a vezérlőbájtot és a hosszt, a kész üzenetnél az adatokat
+is összehasonlítja, mindkét esetben 100 ms-os időablakban. A soros
+kiírás nem blokkoló: ha az egyetlen szövegpuffer foglalt, vagy a
+címjelzések számlálója megtelik, az elveszett találatok számát
+`Elveszett broadcast: N` sor jelzi. Az eltérő keretformátumú vagy az
+említett hossztartományon kívüli üzenetek vételét a program nem biztosítja.
 
 ### Hogyan döntsük el, melyik dekóder maradjon?
 
@@ -644,10 +715,16 @@ definíció nélkül a `platformio.ini` környezetében a
 feltöltött program automatikusan naplóz; nélküle nem használja a soros
 naplózást.
 
+A `HGA_DEBUG_BROADCAST_ONLY` kapcsoló jelenleg `0`: így a szokásos
+diagnosztika és a broadcast üzenetek is megjelennek. `1` esetén csak a
+broadcast címjelzések, üzenetek és az esetleg elveszett broadcast találatokra
+figyelmeztető sor látható; az időszakos diagnosztika és az EEPROM-mentés
+üzenete nem. A kapcsolónak csak `__DEBUG__` módban van hatása.
+
 Nyisd meg a Nano soros portját **115200 baud, 8N1** beállítással. Az
-eredmény körülbelül másodpercenként jelenik meg; a soros monitor UTF-8
-kódolással jeleníti meg helyesen az ékezeteket. A port megnyitása egyes
-Nanókon újraindíthatja a készüléket.
+időszakos diagnosztika körülbelül másodpercenként jelenik meg; a soros
+monitor UTF-8 kódolással jeleníti meg helyesen az ékezeteket. A port
+megnyitása egyes Nanókon újraindíthatja a készüléket.
 
 Az adat szöveges, nem bináris; hibás sebességbeállítás esetén értelmetlen
 karakterek jelenhetnek meg. A PlatformIO soros monitorának sebessége a

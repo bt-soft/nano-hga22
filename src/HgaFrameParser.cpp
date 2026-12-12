@@ -15,6 +15,10 @@
  */
 bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
+#ifdef __DEBUG__
+    broadcastReady_ = false;
+#endif
+
     // Ha két másodpercig nem érkezett bájt, a részben összegyűjtött keretet eldobjuk.
     if ((used_ != 0 || discardRemaining_ != 0) && now - lastByteMs_ >= 2000UL) {
         reset();
@@ -60,12 +64,21 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
         return false;
     }
 
+#ifndef __DEBUG__
     // A nem időkereteket a fejléc ellenőrzése után, tárolás nélkül átugorjuk.
     if (used_ == 4 && frame_[1] != 10) { // Az adatbájtok hossza nem 10, tehát nem időkeret!
         discardRemaining_ = frame_[1] + 2;
         used_ = 0;
         return false;
     }
+#else
+    // A nem idő- és nem broadcast kereteket a cím alapján átugorjuk.
+    if (used_ == 7 && frame_[1] != 10 && (frame_[5] != 0xFF || frame_[6] != 0xFF)) {
+        discardRemaining_ = frame_[1] - 3 + 2;
+        used_ = 0;
+        return false;
+    }
+#endif
 
     // Ellenőrizzük, hogy a keret elérte-e a minimális hosszát.
     if (used_ < 4 || used_ < frame_[1] + 6) {
@@ -83,10 +96,16 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
     // Ellenőrizzük a CRC-t és a keret formátumát.
     bool valid = frame_[4 + length] == checkCrcSum // A CRC egyezik?
-                 && frame_[5 + length] == 0x16     // A keret záró bájtja egyezik?
-                 && length == 10                   // A keret adatbájtjainak hossza 10?
-                 && frame_[5] == 0x00              // A keret 5. bájtja (A1) 0?
-                 && frame_[6] == 0x00;             // A keret 6. bájtja (A2) 0?
+                 && frame_[5 + length] == 0x16;    // A keret záró bájtja egyezik?
+
+#ifdef __DEBUG__
+    // Broadcast keret érvényességének beállítása.
+    broadcastReady_ = valid && frame_[5] == 0xFF && frame_[6] == 0xFF;
+#endif
+
+    valid = valid && length == 10 // A keret adatbájtjainak hossza 10?
+            && frame_[5] == 0x00  // A keret 5. bájtja (A1) 0?
+            && frame_[6] == 0x00; // A keret 6. bájtja (A2) 0?
 
     // Ha a keret érvényes, megpróbáljuk megszerezni az időadatokat.
     if (valid) {
@@ -108,8 +127,8 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
         t.summerTime = (frame_[10] & 0x80) != 0; // Nyári idő jelző
 
         // A hónap napja és a hét napja
-        t.day = frame_[11] & 0x1f;                // A hónap napja (1-31)
-        t.weekday = (frame_[11] >> 5) & 0x07;     // A hét napja (1 = hétfő, 7 = vasárnap)
+        t.day = frame_[11] & 0x1f;            // A hónap napja (1-31)
+        t.weekday = (frame_[11] >> 5) & 0x07; // A hét napja (1 = hétfő, 7 = vasárnap)
 
         // Hónap
         t.month = frame_[12] & 0x0f; // A hónap értéke (1-12)
