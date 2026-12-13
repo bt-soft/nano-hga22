@@ -8,9 +8,6 @@ A projekt hardveres hátteréről, a HGA22 jel dekódolásának menetéről és 
 - Működési videó: [YouTube-videó](https://youtu.be/hH-M-2go_WI)
 
 
-Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
-lehetséges HGA22-vevő működését. 
-
 
 ![blokkdiagram](docs/blokkdiagram.png)
 
