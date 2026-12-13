@@ -76,7 +76,7 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
 
 #### A sorok jelentése
 
-- **AGC=N:** az aktuális erősítési fokozat (0–7); lásd az [AGC táblázatot](#a-kapcsolás-jelútja).
+- **AGC=N:** az aktuális erősítési fokozat (0–7).
 - **ADC=min-max:** az A0 bemenet 8 bites mintáinak legkisebb és legnagyobb értéke az
   időszakban. Az A0 a középfrekvenciás erősítő kimenetére csatlakozik, nem közvetlenül
   az antennafeszültségre. A szélső értékek elérése (0 vagy 255) ADC-levágásra utalhat.
