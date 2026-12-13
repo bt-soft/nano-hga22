@@ -6,8 +6,7 @@ A projekt blogja: [electrodiy](https://electrodiy.blog.hu/2026/12/12/nano_hga22_
 
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
-lehetséges HGA22-vevő működését. A jelfeldolgozást és a három párhuzamos
-dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
+lehetséges HGA22-vevő működését. 
 
 
 ![blokkdiagram](docs/blokkdiagram.png)
