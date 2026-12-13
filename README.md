@@ -1,11 +1,17 @@
 # HGA22-vevő
 
+![HGA22-vevő](docs/HGA22-clock.jpg)
+
 A projekt blogja: [electrodiy](https://electrodiy.blog.hu/2026/12/12/nano_hga22_pontos_ido_lakihegy_136_5khz_efr_teleswitch)
 
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
 lehetséges HGA22-vevő működését. A jelfeldolgozást és a három párhuzamos
 dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
+
+
+![blokkdiagram](docs/blokkdiagram.png)
+
 
 ## A forráskód felépítése
 
