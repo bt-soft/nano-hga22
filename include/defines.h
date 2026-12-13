@@ -6,7 +6,7 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-#define __DEBUG__
+// #define __DEBUG__
 #endif
 
 // Debug módban 1 esetén csak a broadcast üzenetek és az elvesztésüket jelző sor jelenik meg.

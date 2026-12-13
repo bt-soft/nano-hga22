@@ -1,23 +1,13 @@
 # HGA22-vevő
 
-## Hogyan lesz a rádiójelből pontos idő?
+A projekt blogja: [electrodiy](https://electrodiy.blog.hu/2026/12/12/nano_hga22_pontos_ido_lakihegy_136_5khz_efr_teleswitch)
 
-A vevő nem közvetlenül egy kész időadatot kap az antennáról. A ferritantenna
-és az analóg áramkör rádiójelet vesz, a Nano pedig ennek egy feldolgozott
-változatából lépésenként állítja elő a biteket, a bájtokat és végül az
-időtáviratot. Debug módban a broadcast című táviratokat is figyeli:
-
-```text
-antenna → szűrés, erősítés és keverés → ADC-minták → frekvenciák energiája
-        → bitdöntések → soros bájtok → távirat ellenőrzése → óra
-                                                         ↘ broadcast napló
-```
 
 Az alábbiak a projekt jelenlegi megvalósítását írják le, nem minden
 lehetséges HGA22-vevő működését. A jelfeldolgozást és a három párhuzamos
 dekódert a [HgaReceiver.cpp](src/HgaReceiver.cpp) fogja össze.
 
-### A forráskód felépítése
+## A forráskód felépítése
 
 - [main.cpp](src/main.cpp): indítás és a rendszeres feladatok ütemezése.
 - [defines.h](include/defines.h): a közös beállítások, köztük a
@@ -55,7 +45,7 @@ L1/C1/C4 antenna-kör
   → U1B frekvenciafüggő RF-erősítő
   → Q1 kapcsolós keverő ← D9, 133,333 kHz
   → terhelt RC-szűrőhálózat
-  → U1A puffer
+  → U1A frekvenciafüggő erősítő
   → U1D erősítő
   → A0 ADC
 ```
@@ -101,34 +91,33 @@ L1/C1/C4 antenna-kör
 - **Keverő utáni szűrés és U1A:** Q1 drainje után R6 = 4,7 kΩ, majd
   R7 = 4,7 kΩ következik. Az első ellenállás után C5 = 4,7 nF, a
   második után C8 = 4,7 nF vezet földre. C9 = 100 nF csatolja a jelet
-  U1A neminvertáló bemenetére, amelyet R9 = 10 kΩ Vref-re előfeszít;
-  ugyanerről a bemenetről C16 = 100 nF és R11 = 2,2 kΩ sorosan Vref-re
-  csatlakozik.
+  U1A neminvertáló bemenetére, amelyet R9 = 10 kΩ Vref-re előfeszít.
 
-  U1A negatív bemenete az R13 = 100 kΩ és C17 = 470 pF párhuzamos
-  visszacsatolásán át a kimenethez kapcsolódik. Ideális bemenetű
-  műveleti erősítőt feltételezve U1A **egységerősítésű puffer**, nem
-  46,5-szeres erősítő. R13 és C17 önmagukban számított kb. 3,39 kHz-es
-  RC-értéke nem ennek a puffernek a −3 dB-es határa.
+  U1A invertáló bemenete az R13 = 100 kΩ és C17 = 470 pF párhuzamos
+  visszacsatolásán át a kimenethez, C16 = 100 nF és R11 = 2,2 kΩ soros
+  ágán át pedig Vref-re kapcsolódik. U1A neminvertáló, frekvenciafüggő
+  erősítő. Ideális műveleti erősítőt és váltakozóáramú földként viselkedő
+  Vref-et feltételezve az erősítése kb. 38,0× 1900 Hz-en és 37,0×
+  2240 Hz-en. R13 és C17 önálló, kb. 3,39 kHz-es RC-sarka nem azonos a
+  teljes fokozat −3 dB-es határával.
 
   Az R6–C5 és R7–C8 párok külön-külön kb. **7,20 kHz**-es RC-sarka
   nem azonos a teljes, terhelt hálózat határával. A ténylegesen
   összekötött RC-hálózatot ideális, nulla impedanciájú Q1-drainfeszültségről
-  meghajtva, Vref-et váltakozóáramú földnek és U1A-t ideális puffernek
+  meghajtva, Vref-et váltakozóáramú földnek és U1A-t ideális erősítőnek
   tekintve a számított átvitel:
 
   | Frekvencia | U1A kimenet / Q1-drain | A csúcshoz viszonyítva |
   |------------|------------------------|------------------------|
-  | 45 Hz | kb. 0,224× | −3 dB |
-  | 140 Hz, csúcs | kb. 0,317× | 0 dB |
-  | 515 Hz | kb. 0,224× | −3 dB |
-  | 1900 Hz | kb. 0,157× | −6,14 dB |
-  | 2240 Hz | kb. 0,153× | −6,32 dB |
+  | 507 Hz | kb. 13,23× | −3 dB |
+  | 1387 Hz, csúcs | kb. 18,71× | 0 dB |
+  | 1900 Hz | kb. 18,03× | kb. −0,32 dB |
+  | 2240 Hz | kb. 17,13× | kb. −0,77 dB |
+  | 3469 Hz | kb. 13,23× | −3 dB |
 
-  A modellben a csúcshoz tartozó −3 dB-es határok tehát kb. **45 Hz**
-  és **515 Hz**. A firmware 1900/2240 Hz-es alapfrekvenciái e határok
-  fölött vannak, bár a két hang közötti számított eltérés csak kb.
-  0,18 dB. Ezek nem a teljes vevő mért átviteli értékei: Q1 kapcsolása,
+  A modellben a csúcshoz tartozó −3 dB-es határok tehát kb. **507 Hz**
+  és **3469 Hz**; a két alapfrekvencia közötti számított eltérés kb.
+  0,45 dB. Ezek nem a teljes vevő mért átviteli értékei: Q1 kapcsolása,
   C6 és R1 forrásimpedanciája, az alkatrésztűrések és a nem ideális
   műveleti erősítő módosítják őket. A jelút erősítését és az
   aliasgátlást a megépített kapcsoláson ellenőrizni kell.
@@ -174,16 +163,17 @@ L1/C1/C4 antenna-kör
   erősítésétől, ezért a teljes energia nem követte a jelet. Jel nélkül
   az erősítés ezért felmegy, hogy a gyenge jelet is megtalálja.
   Ha egy 10 ms-os időközben legalább két ADC-minta ≤ 3 vagy
-  ≥ 252, azonnal csökkent. Váltás után 240 ms várakozás
-  és a Goertzel-ablak eldobása következik. A firmware a maximális
+  ≥ 252, a szabályozó lehetőség szerint csökkenti az erősítést. Váltáskor
+  eldobja a Goertzel-ablakot és nullázza a csúcsreferenciákat; ezután
+  kb. 240 ms-ig nem léptet újra, és az ezalatt számolt szélső mintákra
+  sem reagál. A firmware a maximális
   erősítésről indul. A `HGA_AGC` értékét `0`-ra állítva az AGC kikapcsol,
   és a maximális erősítés marad. A soros napló `AGC=` mezője az aktuális
   fokozatot mutatja. Az első érvényes távirat után az AGC nem csökkenti
   próbaképpen a működő fokozatot, és a hangenergia alapján sem vált.
   Ha 30 másodpercig nem érkezik érvényes távirat, legfeljebb 30 másodpercenként
   egy fokozattal növeli az erősítést. Az ADC-levágásra adott gyors védelem
-  ettől függetlenül mindig csökkenthet; ilyen váltás után is új érvényes
-  táviratot kell keresni.
+  érvényes vétel után is csökkenthet, de a váltás utáni várakozás alatt nem.
   Minden indításkor a maximális fokozatról kezdi a keresést; a megtalált AGC
   fokozatot nem menti EEPROM-ba. Így nincs rögzített 5-ös alsó korlát: a
   használható fokozatot az érvényes táviratok alapján keresi. Ha 0.
@@ -270,7 +260,7 @@ frekvenciáját, az U1B/Q1 keverőjelét, az U1A és U1D kimenetét. Az A0-n ell
 középértéket és a levágást is. Az ADC levágásmentessége nem bizonyítja,
 hogy az U1B vagy egy korábbi fokozat sem vezérlődött túl.
 
-### 1. Frekvenciaváltásokból minták
+## 1. Frekvenciaváltásokból minták
 
 Az adó FSK-modulációt használ: a digitális információt két egymáshoz közeli
 frekvencia közötti váltás hordozza. Ezt úgy lehet elképzelni, mintha két
@@ -282,7 +272,7 @@ kapcsolós keverő a Nano D9 lábáról érkező helyi négyszögjellel keveri.
 16 MHz-es Nano-órajelet és
 `OCR1A = 59` értéket feltételezve a keverőjel névleges frekvenciája
 133 333,33 Hz. A keverés különbségi frekvenciája ezután a passzív
-szűrőhálózaton, az U1A pufferen és az U1D fokozaton át az A0 bemenetre
+szűrőhálózaton, az U1A és az U1D erősítőn át az A0 bemenetre
 jut. Ezek a szűrők az átvitelt módosítják, de nem keverik át a jelet
 egy másik, rögzített középfrekvenciára.
 
@@ -299,7 +289,7 @@ eredményének felső 8 bitjét dolgozza fel. Egy minta tehát 0 és 255 közöt
 szám. Ez a szám a feldolgozott analóg jel pillanatnyi értékét jelzi, **nem**
 az antennán mérhető rádiófrekvenciás feszültséget.
 
-#### Miért kell a mintákat rajzolás közben is feldolgozni?
+### Miért kell a mintákat a kijelző frissítése közben is feldolgozni?
 
 A Timer2 ütemezi az ADC-t, az ADC-megszakítás pedig körpufferbe teszi a
 mintákat. A [HgaSampling::service](src/HgaSampling.cpp) nem indítja újra a
@@ -312,8 +302,9 @@ megkülönböztetésére kell fenntartani, így legfeljebb 255 minta várakozhat
 8 kHz-es mintavételnél ez üres pufferből is csak kb. 32 ms tartalék; ha már
 vannak benne minták, kevesebb. Ha megtelik, minták vesznek el: a program
 eldobja a függő mintákat, visszaállítja a dekódereket és érvényteleníti a
-Sync állapotot. Új érvényes időtávirat állítja vissza; a Carrier ettől még
-aktív maradhat.
+Sync állapotot. Új érvényes időtávirat állítja vissza; a szintén alaphelyzetbe
+állított Carrier jelzés a megfelelő energiájú jel újbóli észlelésekor
+újra aktív lehet.
 
 A kijelzőkönyvtár a sávok és karakterek rajzolásakor sok pixelt dolgoz fel.
 Egy hibakeresési napló 38 puffermegteléséből 33 az SNR kiszámítása vagy
@@ -323,11 +314,10 @@ dátumrajzolás közben is vannak ilyen hívások. Ezek együttműködési ponto
 nem felesleges ismétlések: segítenek, hogy rajzolás közben ne gyűljön
 össze túl sok minta. A javítás után a felhasználói próba szerint jobb lett
 a vétel, de ez nem garantálja, hogy más terhelésnél nem lesz túlcsordulás.
-A `Mintapuffer:` és `Tele:` naplósorokkal továbbra is ellenőrizhető a
-működés; a `Tele:` a megtelés pillanatát jelöli, nem feltétlenül annak
-egyetlen kiváltó okát.
+Debug módban a `QP` és `OVF` diagnosztikai mezőkkel ellenőrizhető a
+puffer foglaltsága és a mintavesztés.
 
-### 2. A két frekvencia összehasonlítása
+## 2. A két hangfrekvencia összehasonlítása
 
 A program két Goertzel-szűrővel vizsgálja a mintákat. A Goertzel-algoritmus
 egy kiválasztott frekvencia jelenlétét becsüli: a mi esetünkben azt méri,
@@ -336,13 +326,15 @@ relatív energiaérték; nem voltban vagy decibelben megadott, kalibrált
 jelszint.
 
 A szűrők alapértéke **1900 Hz** és **2240 Hz**; a felső frekvencia az alsó
-plusz 340 Hz. Ezek szoftveres értékek, nem a rajzból következő, igazolt IF-ek.
+plusz 340 Hz.
+
 Az alsó alapfrekvenciát és a frekvenciaeltolást az `include/defines.h` fájlban
 a `HGA_LOW_FREQUENCY_DEFAULT`, illetve a `HGA_HIGH_FREQUENCY_OFFSET_DEFAULT`
 határozza meg. Eltérő alapértékeknél az együtthatók induláskor számítódnak ki,
 kikapcsolt automatikus hangolás esetén is.
-Az automatikus hangolás a két frekvenciát együtt tolja el, és az adott Nano
-számára érvényes párt az első sikeres vétel után megjegyzi.
+Az automatikus hangolás a két frekvenciát együtt tolja el, és az első
+sikeres vétellel igazolt párt megjegyzi; EEPROM-mentés nélkül ez csak az
+aktuális működés során marad meg.
 
 Mindkét szűrő egyszerre az utolsó **40 mintát**, vagyis 5 ms-nyi jelet
 vizsgál. Az ablak 10 mintánként, azaz **1,25 ms-onként** lép tovább, ezért
@@ -356,7 +348,7 @@ eltolás helyett a váltakozó összetevőre összpontosít. Mivel az ablak töb
 mintát fog össze, egy frekvenciaváltás nem feltétlenül jelenik meg azonnal,
 éles lépcsőként az energiadöntésben.
 
-#### Kísérleti automatikus hangolás
+### Automatikus hangolás
 
 Az automatikus hangolás a megépített vevő A0 bemenetének mintáiból keresi
 az adott hardveren használható FSK-frekvenciapár jelöltjét. Így a
@@ -370,14 +362,13 @@ mentés hiányában az alapértelmezett párral indul. A keresést a
 Az alábbi keresési folyamat csak akkor érvényes, ha
 `HGA_AUTO_TUNE_ENABLED = 1`.
 
-Új vagy érvénytelen EEPROM-mentésnél az automata elsőként a bevált
-1900/2240 Hz-es párral próbál venni. Ha
-indulás után 12 másodpercig, vagy az utolsó érvényes időtávirat óta
-30 másodpercig nincs új érvényes időtávirat, kiegészítő Goertzel-mérésekkel
-1200–3000 Hz között 50 Hz-es lépésekkel a nyugalmi (folyamatosan szóló)
-hangot keresi. Egy pásztázás kb. 1,5 másodperc; négy pásztázás binenkénti
-**minimumát** vesszük, így csak a végig jelen lévő
-nyugalmi hang marad magas, a csak távirat közben megszólaló felső hang nem.
+Új vagy érvénytelen EEPROM-mentésnél az automata elsőként az alapértelmezett
+1900/2240 Hz-es párral próbál venni. Ha indulás után 12 másodpercig nem
+érkezik érvényes időtávirat, kiegészítő Goertzel-mérésekkel 1200–3000 Hz
+között 50 Hz-es lépésekkel a nyugalmi hangot keresi. Egy pásztázás kb.
+1,5 másodperc; négy pásztázás binenkénti **minimuma** mérsékli a rövid
+zavarok és az időszakosan jelen lévő hangok hatását, de tartós zavar is
+adhat magas pontszámot.
 A legnagyobb minimumú bin csúcsát a két szomszédos bin alapján parabolikus
 interpolációval finomítja (kb. ±25 Hz). A keresés közben a dekódolás
 folytatódik.
@@ -399,49 +390,44 @@ bekapcsoláskor vagy táviratnál.
 
 Ha az EEPROM-kalibráció be van kapcsolva, érvényes rekord esetén induláskor a
 mentett pár töltődik be. Automatikus hangolás mellett a keresés ilyenkor
-zárolva marad, és a firmware nem hangolja újra a készüléket csupán azért, mert
-átmenetileg nem vesz időtáviratot: az elvesző vétel nem írja felül a korábban
-igazolt készülékspecifikus beállítást. Üres, hibás vagy más verziójú rekord
-esetén az alapértelmezett párral indul; keresés csak bekapcsolt
+zárolva marad; ugyanígy zárolódik az adott indítás során vett első érvényes
+időtávirat után is, EEPROM nélkül is. A firmware ezért nem hangolja újra a
+készüléket csupán azért, mert később nem vesz időtáviratot. Üres, hibás vagy
+más verziójú rekord esetén az alapértelmezett párral indul; keresés csak bekapcsolt
 automatikus hangolás mellett következik. Ez abból indul ki, hogy a keverőjelet és
 a mintavételezést ugyanaz a Nano-órajel vezérli, ezért a már igazolt pár
 relatív hangolása az adott készüléken tartós. Órajel- és alkatrészváltozás,
 illetve hardvercsere esetén újrakalibrálásra lehet szükség.
 
-Kézi újrakalibráláshoz a [defines.h](include/defines.h) fájlban legyen
+**Első üzembe helyezéskor** hagyd mindkét kapcsolót `1`-en és a
+`HGA_TUNER_IGNORE_EEPROM` értékét `0`-n. Ha nincs érvényes EEPROM-rekord,
+az alapértelmezett párral indul; az azon vett érvényes távirat is
+megerősíti és elmentheti a beállítást. Ha nem sikerül vétel, megindulhat
+a keresés, amelynek eredményét szintén egy érvényes távirat igazolja.
+Újrahasznált Nano esetén egy régebbi érvényes rekord már induláskor
+betöltődhet; ha az nem ehhez a vevőhöz tartozik, újrakalibrálás szükséges.
+Sikeres hangolás után a három kapcsolón nem kell változtatni.
+
+**Kézi újrakalibráláshoz** a [defines.h](include/defines.h) fájlban legyen
 `HGA_AUTO_TUNE_ENABLED = 1` és `HGA_TUNING_EEPROM_ENABLED = 1`, majd
-ideiglenesen állítsd `HGA_TUNER_IGNORE_EEPROM` értékét `1`-re. Ez csak a
-korábban mentett frekvencia betöltését hagyja ki; nem törli a rekordot és nem
-indít azonnali keresést. Fordítsd és töltsd fel a firmware-t. Hagyd a vevőt
-legalább 12 másodpercig érvényes időtávirat nélkül működni, hogy a keresés
-elinduljon, majd várj egy érvényes táviratra. Az így megerősített frekvencia
-mentődik az EEPROM-ba. Ezután állítsd `HGA_TUNER_IGNORE_EEPROM` értékét `0`-ra
-és töltsd fel ismét a firmware-t; a következő indulástól a mentett frekvenciát
-használja keresés nélkül.
+ideiglenesen állítsd `HGA_TUNER_IGNORE_EEPROM` értékét `1`-re, és fordítsd
+le, töltsd fel a firmware-t. Ez kihagyja a régi rekord betöltését, de nem
+törli azt és nem indít azonnali keresést. Ha a kezdő frekvencián rögtön
+érvényes távirat érkezik, a firmware azt a beállítást igazolja és zárolja.
+Ha kifejezetten új keresést szeretnél, indulás után legalább a keresés
+megkezdéséig ne érkezzen érvényes időtávirat; utána biztosítsd a vételt,
+és várj egy érvényes táviratra. Az igazolt frekvenciát a firmware elmenti,
+ha eltér a már tárolttól. Ezután állítsd
+`HGA_TUNER_IGNORE_EEPROM` értékét `0`-ra, fordítsd le és töltsd fel ismét
+a firmware-t, hogy a következő induláskor a mentett frekvenciát használja.
 
-Első hangoláskor (új vagy újrahasznált Nano esetén) ellenőrizd, hogy
-mindkét kapcsoló `1` legyen. A `HGA_TUNER_IGNORE_EEPROM = 1` átugorja a
-korábbi EEPROM-érték betöltését. Hagyd a vevőt legalább 12 másodpercig
-érvényes időtávirat nélkül működni, hogy a keresés elinduljon; ezután egy
-érvényes időtávirat erősíti meg a megtalált alsó, nyugalmi frekvenciát, és
-ekkor menti azt az EEPROM-ba. Ezután állítsd `HGA_TUNER_IGNORE_EEPROM = 0`-ra,
-fordítsd le és töltsd fel ismét a firmware-t; ezután a mentett frekvenciát
-használja keresés nélkül.
-
-A mentés kihagyása **nem törli** az EEPROM-ot. A korábbi rekord az új
-hangolás megerősítéséig megmarad, majd az új mentés felülírja. Ha nem érkezik
-érvényes időtávirat, ne állítsd vissza a `HGA_TUNER_IGNORE_EEPROM` értékét
-`0`-ra, mert a következő induláskor a régi rekord töltődhet be ismét.
-
-Megjegyzés: az automata indulás után 12 másodpercig vár a keresés megkezdésével.
-Ha ezalatt érvényes időtávirat érkezik, a pillanatnyilag beállított frekvenciát
-is megerősítheti; ezért EEPROM-betöltés kihagyása után hagyd a vevőt legalább
-a keresés indulásáig távirat nélkül működni.
+Ha az újrakalibrálás során nem érkezik érvényes időtávirat, a korábbi
+EEPROM-rekord megmarad: az `IGNORE` visszaállítása után ismét az töltődhet be.
 
 | `HGA_AUTO_TUNE_ENABLED` | `HGA_TUNING_EEPROM_ENABLED` | Működés |
 |---:|---:|---|
-| `1` | `1` | Teljes automatikus működés: érvényes EEPROM-rekordot betölt, egyébként az alapértelmezett párral indul, keres, majd az érvényes időtávirattal megerősített frekvenciát elmenti. `HGA_TUNER_IGNORE_EEPROM = 1` esetén minden induláskor kihagyja a mentés betöltését; a keresés a szokásos időzítés szerint indul. |
-| `1` | `0` | Az alapértelmezett párral indul, majd az automata keresési időzítése szerint keres; nem olvas és nem ír EEPROM-ot, így újraindítás után ismét az alapértelmezett frekvenciáról indul. A `HGA_TUNER_IGNORE_EEPROM` hatástalan. |
+| `1` | `1` | Érvényes EEPROM-rekordot betölt, egyébként az alapértelmezett párral indul; szükség esetén keres, és az érvényes időtávirattal megerősített frekvenciát elmenti. `HGA_TUNER_IGNORE_EEPROM = 1` esetén minden induláskor kihagyja a mentés betöltését. |
+| `1` | `0` | Az alapértelmezett párral indul, majd szükség esetén keres; nem olvas és nem ír EEPROM-ot, így újraindítás után ismét az alapértelmezett frekvenciáról indul. A `HGA_TUNER_IGNORE_EEPROM` hatástalan. |
 | `0` | `1` | Csak EEPROM-betöltés: érvényes rekord esetén a mentett frekvenciát használja, egyébként az alapértelmezettet. Nincs keresés vagy mentés; a `HGA_TUNER_IGNORE_EEPROM` hatástalan. |
 | `0` | `0` | Rögzített alapértelmezett frekvenciapár (`1900/2240 Hz`); nincs keresés és EEPROM-használat. |
 
@@ -449,10 +435,11 @@ Az automatikus hangolás alapértelmezett beállításai:
 `HGA_AUTO_TUNE_ENABLED = 1`, `HGA_TUNING_EEPROM_ENABLED = 1` és
 `HGA_TUNER_IGNORE_EEPROM = 0`. A kapcsolók értékét az
 [include/defines.h](include/defines.h) fájlban lehet külön megadni.
-Kikapcsolt automatikus hangolásnál a
-`HGA_LOW_FREQUENCY_DEFAULT` és
-`HGA_HIGH_FREQUENCY_OFFSET_DEFAULT` határozza meg a rögzített frekvenciapárt;
-alapértékeik 1900 Hz és 340 Hz.
+Kikapcsolt automatikus hangolásnál, ha nincs betöltött érvényes EEPROM-rekord,
+a `HGA_LOW_FREQUENCY_DEFAULT` és a `HGA_HIGH_FREQUENCY_OFFSET_DEFAULT`
+határozza meg a rögzített frekvenciapárt; alapértékeik 1900 Hz és 340 Hz.
+Betöltött rekord esetén az adja az alsó frekvenciát, amelyhez az eltolás
+hozzáadódik.
 
 Csak egy helyes ellenőrzőösszegű és érvényes dátumú időtávirat igazolja a
 kipróbált beállítást. Egy hangos zavarójel is válhat jelöltté; az automata
@@ -477,7 +464,7 @@ az adaptív döntésnél a felső hang referenciaértékét 95%-ra csökkenti.
 Az adaptív eljárás a két hang mért szintjéhez viszonyít, de zavaros vételnél
 a referenciákat a zaj és az áthallás is befolyásolhatja.
 
-#### Vételi próba két Nanóval
+#### Vételi próba több Nanóval
 
 Egy megépített vevőn, két különböző Nanóval végzett próbában:
 
@@ -569,153 +556,18 @@ korábban olvassák. Az A és E összevetése az adaptív és rögzített szabá
 az A és C összevetése az időzítést vizsgálja. Az E megléte nem bizonyítja,
 hogy minden antennával megfelelő lesz; a vételhez további mérés szükséges.
 
-### 5. A bitdöntésekből bájtok
-
-Mind a három változat saját `HgaSerialDecoder` példányt használ. Ez a kapott
-bitdöntésekből **200 baud sebességű, 8E1** soros adatot próbál összerakni.
-Itt egy bit névleg 5 ms hosszú, ezért egy bit idejére négy, egymástól
-1,25 ms-ra lévő frekvenciadöntés jut.
-
-Az „8E1” jelentése: 8 adatbit, páros paritás és 1 stopbit. A folyamat:
-
-1. A dekóder 1-ről 0-ra váltást keres: ez lehet a startbit kezdete.
-2. A szokásos dekóder két döntési lépés, a korai egy lépés után
-   ellenőrzi, hogy még mindig 0-e a startbit.
-3. Ezután négy döntési lépésenként olvassa ki a nyolc adatbitet, először
-   a legkisebb helyi értékű bitet.
-4. Ellenőrzi a páros paritásbitet és az 1-es stopbitet. Csak akkor ad át
-   bájtot, ha ezek megfelelnek.
-
-A négy döntés bitenként nem négytagú többségi szavazás: a dekóder az
-időzítése szerint kiválasztott döntést használja. A paritás felismerhet
-bizonyos bithibákat, de nem javítja ki őket, és önmagában nem bizonyítja,
-hogy a bájt egy érvényes időtávirat része.
-
-### 6. A bájtokból idő- és broadcast távirat
-
-Minden soros dekóderhez saját `HgaFrameParser` tartozik, így a három
-bájtfolyam nem keveredik össze. Az ellenőrző változó hosszúságú EFR-keretet
-keres: a kezdő- és hosszmezők után az adatbájtokat, majd az additív
-ellenőrzőösszeget és a záró bájtot vizsgálja. A félbemaradt keretet két
-másodperces bájtszünet után eldobja.
-
-Időként a program csak a megfelelő, 10 adatbájtos, nulla című keretet
-fogadja el. Az ellenőrzőösszegen és a keret alakján túl ellenőrzi többek
-között az idő érvényességi jelzőjét, az óra, perc és másodperc tartományát,
-valamint a dátumot. Csak ezek után kerül sor az óra beállítására.
-
-További források:
-
-- [EFR táviratformátum és időszinkronizálás](https://k183.bake-neko.net/ji3bnb/pdf/teleswitch_document_004.pdf).
-- [IEC 60870-5-101 táviratszerkezet és FT1.2 keret](https://infosys.beckhoff.com/content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html).
-  A keret hasonlósága nem jelenti a teljes IEC-szabvány megvalósítását.
-- [HGA22 modulációs spektrum megfigyelése](https://klubnl.pl/rsgb_lf_group-archives/cgi-bin/mesg.cgi?a=rsgb_lf_group&i=F0D5D60642534150BC5B5EF194055871%40White):
-  a nyugalmi vivőt 135,43 kHz-en, a távirat alatti kitérést 135,77 kHz-en írja le.
-
-Ezért a következő állapotokat érdemes megkülönböztetni:
-
-1. **Carrier:** a keresett frekvenciák környékén tartós jel látható.
-2. **Elfogadott bájt:** egy soros dekóder startbitet, paritást és stopbitet
-   tekintve megfelelő bájtot állított elő.
-3. **Érvényes időtávirat:** a teljes keret és az időadatok ellenőrzése is sikeres.
-4. **Broadcast cím:** a fejléc után mindkét címbájt `FF`; ez még nem
-   bizonyítja, hogy a teljes keret érvényes.
-5. **Érvényes broadcast keret:** az ellenőrzőösszeg és a záró bájt is megfelelő.
-
-Csak az érvényes időtávirat állítja be az órát; a broadcast üzenet nem.
-A kijelzett idő vételkieséskor is
-továbbjár a Nano időalapja szerint, ezért egy korábban beállított idő
-látható maradhat akkor is, ha később átmenetileg nincs szinkron.
-
-### Melyik dekóder ideje állítja be az órát?
-
-Jelenleg nincs külön „nyertes” dekóder kiválasztva. Bármelyik változat
-érvényes időtávirata azonnal beállítja az órát; ha később egy másik
-dekóder is érvényes időt fogad, az felülírja az előzőt. Tehát mindig az
-utoljára elfogadott időtávirat számít.
-
-Az egyes frekvenciadöntések feldolgozásakor a dekóderek sorrendje:
-**adaptív korai → kompenzált → korai**. Ha ugyanabban a feldolgozási
-lépésben több dekóder is érvényes időt ad, a sorrendben utolsó sikeres
-dekóder adata marad érvényben. Különböző lépésekben az számít utolsónak,
-amelyik később adja át az érvényes táviratot.
-
-A program nem szavaztatja meg a dekódereket, nem választja ki a legtöbb
-találatot elérőt, és nem hasonlítja össze az általuk kapott időadatokat.
-A távirat ellenőrzése csökkenti a hibás adatok elfogadásának esélyét, de
-nem bizonyítja, hogy az elfogadott idő minden körülmények között helyes.
-
-### Broadcast táviratok
-
-A soros dekóderek nem csak időadatok bájtjait tudják előállítani: minden,
-a beállított 200 baud és 8E1 formátum szerint vett, a paritás- és
-stopbitellenőrzésnek megfelelő bájtot továbbadnak. A jelenlegi
-[HgaFrameParser](include/HgaFrameParser.h) az időtáviratok mellett debug
-módban a `FF FF` című broadcast táviratokat is ellenőrzi.
-
-A keret szerkezete `68 L L 68 C A1 A2 [adatok] összeg 16`, ahol `L`
-a vezérlőbájt, a két címbájt és az adatmező együttes hossza; a `68` és
-`16` értékek hexadecimálisak. A program
-3–19 bájtos `L` értéket fogad el, így az adatmező 0–16 bájt lehet.
-Az összeg a `C` bájttól az adatmező végéig vett bájtok összegének alsó
-8 bitje.
-
-Debug módban az `A1 = A2 = FF` cím a teljes keret beérkezése előtt,
-külön sorban megjelenik. Ehhez a fejlécnek és a címbájtoknak sikeresen
-dekódolódniuk kell, de a keret a jelzés után is lehet hibás vagy
-félbeszakadhat:
-
-```text
-Broadcast cím: FF FF
-```
-
-Ha a teljes keret ellenőrzőösszege és záró bájtja is megfelelő, az
-adatmező egy további sorban látható, például:
-
-```text
-Broadcast: DCF49 TEST
-```
-
-A nyomtatható ASCII-bájtok jelennek meg, a többit pont helyettesíti; az
-üres adatmező után csak a `Broadcast: ` előtag látszik. Egyedül a cím
-felismerése nem garantálja a második sort.
-
-A három dekóder közeli azonos találatait a program összevonja: a
-címjelzésnél a vezérlőbájtot és a hosszt, a kész üzenetnél az adatokat
-is összehasonlítja, mindkét esetben 100 ms-os időablakban. A soros
-kiírás nem blokkoló: ha az egyetlen szövegpuffer foglalt, vagy a
-címjelzések számlálója megtelik, az elveszett találatok számát
-`Elveszett broadcast: N` sor jelzi. Az eltérő keretformátumú vagy az
-említett hossztartományon kívüli üzenetek vételét a program nem biztosítja.
-
-### Hogyan döntsük el, melyik dekóder maradjon?
-
-A soros napló `DEC` mezője azt mutatja, hogy indulás óta az egyes
-dekóderek hány **érvényes időtáviratot** fogadtak. Például a `C:26`
-és `E:35` azt jelenti, hogy a korai változat az adott mérésben többször
-jutott sikerre. Nem következik belőle, hogy a korai minden egyes alkalommal
-sikeres volt, amikor a kompenzált is: a számlálók nem azonosítják az egyes
-táviratokat, és több dekóder ugyanazt is elfogadhatja.
-
-Érdemes hosszabb ideig, többféle antennahelyzetben és vételi körülmény
-között mérni. A végig nullán maradó számláló azt mutatja, hogy az adott
-dekóder a megfigyelt időszakban nem fogadott érvényes időtáviratot, de
-nem bizonyítja, hogy más körülmények között sem lenne hasznos. A számlálók
-alapján önmagában nem mérhető a hibás táviratok száma vagy az a százalék
-sem, hogy az adó összes időtáviratából mennyit sikerült venni.
 
 ## Soros vételi diagnosztika
 
 A diagnosztikát a `__DEBUG__` makró kapcsolja be. A jelenlegi
-[defines.h](include/defines.h) fájlban a makró definiálva van; kikapcsolásához
-ezt a definíciót kell eltávolítani vagy megjegyzéssé tenni, és a fordítási
-beállításokban sem szabad definiálni. Alternatívaként a forrásbeli
-definíció nélkül a `platformio.ini` környezetében a
+[defines.h](include/defines.h) fájlban a definíció ki van kommentelve;
+bekapcsolásához el kell távolítani előle a `//` jelet. Alternatívaként a
+forrásbeli definíció nélkül a `platformio.ini` környezetében a
 `build_flags = -D__DEBUG__` beállítással is bekapcsolható. A makróval
 feltöltött program automatikusan naplóz; nélküle nem használja a soros
 naplózást.
 
-A `HGA_DEBUG_BROADCAST_ONLY` kapcsoló jelenleg `0`: így a szokásos
+A `HGA_DEBUG_BROADCAST_ONLY` alapértéke debug módban `0`: így a szokásos
 diagnosztika és a broadcast üzenetek is megjelennek. `1` esetén csak a
 broadcast címjelzések, üzenetek és az esetleg elveszett broadcast találatokra
 figyelmeztető sor látható; az időszakos diagnosztika és az EEPROM-mentés
@@ -741,7 +593,7 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
 
 #### A sorok jelentése
 
-- **AGC=N:** az aktuális erősítési fokozat (0–7); lásd az [AGC táblázat](#agc-fokozatok).
+- **AGC=N:** az aktuális erősítési fokozat (0–7); lásd az [AGC táblázatot](#a-kapcsolás-jelútja).
 - **ADC=min-max:** az A0 bemenet 8 bites mintáinak legkisebb és legnagyobb értéke az
   időszakban. Az A0 a középfrekvenciás erősítő kimenetére csatlakozik, nem közvetlenül
   az antennafeszültségre. A szélső értékek elérése (0 vagy 255) ADC-levágásra utalhat.
