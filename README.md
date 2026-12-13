@@ -2,8 +2,6 @@
 
 ![HGA22-vevő](docs/HGA22-clock.jpg)
 
-A projekt részletes leírása: 
-
 A projekt hardveres hátteréről, a HGA22 jel dekódolásának menetéről és a fejlesztés során szerzett tapasztalatokról részletes, képes beszámolót olvashatsz a blogomon. A bejegyzésben a kapcsolási rajzok mellett a működés közbeni méréseket is bemutatom.
 • Részletes blogbejegyzés: [electrodiy blog](https://electrodiy.blog.hu/2026/12/12/nano_hga22_pontos_ido_lakihegy_136_5khz_efr_teleswitch)
 • Működési videó: [YouTube-videó](https://youtu.be/hH-M-2go_WI)
