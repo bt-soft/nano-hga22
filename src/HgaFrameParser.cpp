@@ -66,7 +66,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
 #ifndef __DEBUG__
     // A nem időkereteket a fejléc ellenőrzése után, tárolás nélkül átugorjuk.
-    if (used_ == 4 && frame_[1] != 10) { // Az adatbájtok hossza nem 10, tehát nem időkeret!
+    if (used_ == 4 && frame_[1] != 10) { // Az L érték nem 10, tehát nem időkeret!
         discardRemaining_ = frame_[1] + 2;
         used_ = 0;
         return false;
