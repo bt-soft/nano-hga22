@@ -20,7 +20,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 #endif
 
     // Ha két másodpercig nem érkezett bájt, a részben összegyűjtött keretet eldobjuk.
-    if ((used_ != 0 || discardRemaining_ != 0) && now - lastByteMs_ >= 2000UL) {
+    if ((used_ != 0 || discardRemaining_ != 0) && now - lastByteMs_ >= FRAME_TIMEOUT_MS) {
         reset();
     }
 

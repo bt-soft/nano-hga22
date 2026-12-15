@@ -32,6 +32,9 @@ class HgaSerialDecoder {
      */
     bool push(bool bit, uint8_t &out);
 
+    /** @brief Igaz, amíg egy soros bájt vétele folyamatban van. */
+    bool receiving() const { return state_ != 0; }
+
   private:
     uint8_t state_ = 0;     // Soros állapotgép aktuális állapota
     uint8_t wait_ = 0;      // Várakozási számláló a mintavételezéshez

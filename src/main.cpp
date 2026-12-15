@@ -46,8 +46,9 @@ void loop() {
     HgaSampling::service(receiver);
 
     uint32_t now = millis();
-    // A Vcc mérése x ms-onként (HGA_VCC_MEASUREMENT_INTERVAL_MS) vagy ha még nem történt mérés
-    if (!vccMeasured || now - lastVccMeasurementMs >= HGA_VCC_MEASUREMENT_INTERVAL_MS) {
+    // Az esedékes Vcc-mérés távirat vételénél a következő vételi szünetig vár.
+    if ((!vccMeasured || now - lastVccMeasurementMs >= HGA_VCC_MEASUREMENT_INTERVAL_MS)
+        && receiver.canMeasureVcc(now)) {
         lastVccMeasurementMs = now;
         vccMeasured = true;
         vccValid = HgaSampling::readVccInVolts(receiver, vccVolts);

@@ -65,6 +65,9 @@ class HgaDecoder {
      */
     HgaDecodeResult push(bool bit, HgaTime &time, uint32_t now, uint8_t &byteValue);
 
+    /** @brief Jelzi, hogy a bájt- és keretvétel szünetel-e. */
+    bool idle(uint32_t now) const { return !serial_.receiving() && parser_.idle(now); }
+
 #ifdef __DEBUG__
     /**
      * @brief Az utolsó feldolgozott érvényes broadcast keret adatmezője.

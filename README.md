@@ -38,6 +38,10 @@ A projekt hardveres hátteréről, a HGA22 jel dekódolásának menetéről és 
 - [HgaDisplay.cpp](src/HgaDisplay.cpp): a kijelző kezelése;
   [HgaDiagnostics.cpp](src/HgaDiagnostics.cpp): a soros vételi napló.
 
+A Vcc-mérés esedékességkor megvárja, amíg mindhárom dekóder vételi
+szünetben van. Részleges keret esetén két másodperc bájtszünet után ismét
+engedélyezhető a mérés.
+
 
 
 ## Soros log

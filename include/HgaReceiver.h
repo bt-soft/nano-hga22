@@ -31,6 +31,11 @@ class HgaReceiver {
      */
     void servicePendingCalibrationSave();
 
+    /** @brief Jelzi, hogy mindhárom dekóder vételi szünetben van-e. */
+    bool canMeasureVcc(uint32_t now) const {
+        return adaptiveEarly_.idle(now) && compensated_.idle(now) && early_.idle(now);
+    }
+
     /**
      * @brief Feldolgoz egy mintát a vevő számára.
      * @param sample A feldolgozandó minta.
