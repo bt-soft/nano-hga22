@@ -1,6 +1,6 @@
 /**
  * @file HgaDecoder.cpp
- * @brief A soros EFR dekóderek és a táviratellenőrző kezelése.
+ * @brief A soros EFR dekóder és a táviratellenőrző kezelése.
  */
 #include "HgaDecoder.h"
 

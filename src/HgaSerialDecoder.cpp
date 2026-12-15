@@ -28,7 +28,7 @@ bool HgaSerialDecoder::push(bool bit, uint8_t &out) {
         // Startbit feltétele: előző bit magas, aktuális bit alacsony
         if (previous_ && !bit) {
             state_ = 1;
-            wait_ = earlySampling_ ? 1 : 2;
+            wait_ = 1;
         }
         previous_ = bit;
         return false;

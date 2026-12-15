@@ -9,6 +9,7 @@
 #include "HgaDiagnostics.h"
 #include "HgaReceiver.h"
 #include "HgaSampling.h"
+#include "HgaTelegramLogger.h"
 #include "defines.h"
 
 // A Vcc méréshez a belső bandgap-referencia és az ADC 1024 lépésének szorzata millivoltban.
@@ -128,6 +129,9 @@ void HgaSampling::service(HgaReceiver &receiver) {
 #else
         (void)overflow;
 #endif
+#if HGA_TELEGRAM_LOG
+        HgaTelegramLogger::reset(HgaTelegramLogger::ResetReason::SAMPLE_OVERFLOW);
+#endif
         receiver.reset(true, false);
     }
 
@@ -208,6 +212,9 @@ bool HgaSampling::readVccInVolts(HgaReceiver &receiver, float &volts) {
     ADCSRA = savedAdcsra | _BV(ADIF);
 
     service(receiver);     // A mérés közben a vevő feldolgozása
+#if HGA_TELEGRAM_LOG
+    HgaTelegramLogger::reset(HgaTelegramLogger::ResetReason::VCC_MEASUREMENT);
+#endif
     receiver.reset(false); // A vevő állapotának visszaállítása a mérés után
 
     TCNT2 = 0;                   // Timer2 számláló regiszter visszaállítása

@@ -9,6 +9,15 @@
 // #define __DEBUG__
 #endif
 
+// Teljes táviratok hexadecimális és ASCII naplózása a soros porton.
+#ifndef HGA_TELEGRAM_LOG
+#define HGA_TELEGRAM_LOG 1
+#endif
+
+#if defined(__DEBUG__) && HGA_TELEGRAM_LOG
+#error A diagnosztika és a táviratnapló egyszerre nem engedélyezhető
+#endif
+
 // Debug módban 1 esetén csak a broadcast üzenetek és az elvesztésüket jelző sor jelenik meg.
 #ifdef __DEBUG__
 #ifndef HGA_DEBUG_BROADCAST_ONLY
@@ -49,7 +58,7 @@
 // kísérletileg beállított Goertzel-energiaküszöb a gyengébb jelhez.
 #define HGA_DECODER_ENERGY_THRESHOLD 20L
 
-// Az adaptív döntésben a felső hang referenciaértékének százaléka.
+// A diagnosztikai adaptív döntésben a felső hang referenciaértékének százaléka.
 // A 100 nem lazítja a döntést, a kisebb érték könnyíti a felső hang felismerését.
 #define HGA_ADAPTIVE_RELAXATION_PERCENT 95
 

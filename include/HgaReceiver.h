@@ -1,6 +1,6 @@
 /**
  * @file HgaReceiver.h
- * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
+ * @brief A mintákból korai dekódolással időt előállító vevő.
  */
 #pragma once
 
@@ -16,7 +16,7 @@
 #define HGA_RECEIVER_IDLE_TONE_CONFIRM_TICKS 8
 
 /**
- * @brief A mintákból párhuzamos dekódolással időt előállító vevő.
+ * @brief A mintákból korai dekódolással időt előállító vevő.
  */
 class HgaReceiver {
 
@@ -30,6 +30,9 @@ class HgaReceiver {
      * @brief A sikeres időtávirat után függő EEPROM-mentést végez.
      */
     void servicePendingCalibrationSave();
+
+    /** @brief Jelzi, hogy a Vcc-méréshez jelenleg vételi szünet van-e. */
+    bool canMeasureVcc(uint32_t now) const;
 
     /**
      * @brief Feldolgoz egy mintát a vevő számára.
@@ -142,6 +145,7 @@ class HgaReceiver {
      */
     void updateSnr(int32_t low, int32_t high, uint32_t acEnergy);
 
+#ifdef __DEBUG__
     /**
      * @brief Frissíti az alsó és a felső hang csúcsenergiáját az adaptív döntéshez.
      * @param low Az alacsony frekvenciájú komponens energiája.
@@ -156,6 +160,7 @@ class HgaReceiver {
      * @return Igaz, ha a felső hang relatíve erősebb.
      */
     bool adaptiveDecision(int32_t low, int32_t high) const;
+#endif
 
     /**
      * @brief A dekóder táplálása a vevő számára.
@@ -174,15 +179,8 @@ class HgaReceiver {
      */
     void acceptTime(const HgaTime &received, uint32_t now);
 
-    /**
-     * @brief A vevő EFR időjel dekódolói.
-     */
-    // Adaptív döntés korai mintavételezéssel.
-    HgaDecoder adaptiveEarly_{HgaDecoderKind::ADAPTIVE_EARLY};
-    // Adaptív döntés szokásos mintavételezéssel.
-    HgaDecoder compensated_{HgaDecoderKind::COMPENSATED};
     // Rögzített kompenzált döntés korai mintavételezéssel.
-    HgaDecoder early_{HgaDecoderKind::EARLY};
+    HgaDecoder early_;
 
     // Goertzel algoritmus
     HgaGoertzel goertzel_;
@@ -252,11 +250,12 @@ class HgaReceiver {
     // Utolsó kompenzált döntés
     bool lastCompensatedDecision_ = false;
 
-    // Az alsó és a felső hang lassan csökkenő csúcsenergiája az adaptív döntéshez
+#ifdef __DEBUG__
+    // Az adaptív diagnosztikai döntés csúcsreferenciái.
     uint32_t lowReference_ = 0;
     uint32_t highReference_ = 0;
     uint8_t referenceTick_ = 0;
 
-    // Utolsó adaptív döntés
     bool lastAdaptiveDecision_ = false;
+#endif
 };

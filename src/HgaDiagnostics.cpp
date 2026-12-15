@@ -20,7 +20,7 @@ struct Diagnostics {
     uint16_t overflows;
     uint16_t disagreements;
     uint16_t weakWindows;
-    uint16_t decoderTotals[3];
+    uint16_t decoderTotal;
     uint8_t agcIndex;
     uint8_t adcMin;
     uint8_t adcMax;
@@ -65,9 +65,7 @@ static uint8_t broadcastAddressControl = 0;
 static uint8_t broadcastAddressLength = 0;
 static bool broadcastAddressSeen = false;
 
-uint16_t adaptiveEarlyDecoderAccumulated; // Az összesített sikeres korai adaptív dekóder számláló
-uint16_t compensatedDecoderAccumulated;   // Az összesített sikeres kompenzált dekóder számláló
-uint16_t earlyDecoderAccumulated;         // Az összesített sikeres korai dekóder számláló
+static uint16_t earlyDecoderAccumulated;
 
 /**
  * @brief Inicializálja a diagnosztikai információkat.
@@ -155,22 +153,9 @@ void overflow(uint8_t reason, uint8_t phase) {
 }
 
 /**
- * @brief Érvényes időtávirat dekóderenkénti számlálása.
- * @param kind A dekóder típusa.
+ * @brief Az érvényes időtáviratok számlálása.
  */
-void decoded(HgaDecoderKind kind) {
-    switch (kind) {
-        case HgaDecoderKind::ADAPTIVE_EARLY:
-            ++adaptiveEarlyDecoderAccumulated;
-            break;
-        case HgaDecoderKind::COMPENSATED:
-            ++compensatedDecoderAccumulated;
-            break;
-        case HgaDecoderKind::EARLY:
-            ++earlyDecoderAccumulated;
-            break;
-    }
-}
+void decoded() { ++earlyDecoderAccumulated; }
 
 void broadcastAddress(uint8_t control, uint8_t length, uint32_t now) {
     if (broadcastAddressSeen && now - broadcastAddressMs < 100UL
@@ -238,9 +223,7 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
         diagnostics.frequency = lowFrequency;
         diagnostics.tuning = tuningSearching ? 'S' : tuningConfirmed ? 'C' : tuningAttempted ? 'P' : '-';
         diagnostics.queuePeak = HgaSampling::takeQueuePeak();
-        diagnostics.decoderTotals[0] = adaptiveEarlyDecoderAccumulated;
-        diagnostics.decoderTotals[1] = compensatedDecoderAccumulated;
-        diagnostics.decoderTotals[2] = earlyDecoderAccumulated;
+        diagnostics.decoderTotal = earlyDecoderAccumulated;
         diagnosticsReport = diagnostics;
         diagnostics = {};
         diagnostics.agcIndex = diagnosticsReport.agcIndex;
@@ -343,14 +326,8 @@ void service(uint32_t now, bool carrier, uint16_t lowFrequency, bool tuningAttem
             Serial.print(diagnosticsReport.highReference);
             break;
         case 8:
-            Serial.print(F(" DEC=A:"));
-            Serial.print(diagnosticsReport.decoderTotals[0]);
-            Serial.print(F(" C:"));
-            Serial.print(diagnosticsReport.decoderTotals[1]);
-            break;
-        case 9:
-            Serial.print(F(" E:"));
-            Serial.println(diagnosticsReport.decoderTotals[2]);
+            Serial.print(F(" DEC=E:"));
+            Serial.println(diagnosticsReport.decoderTotal);
             reportStep = 0;
             break;
     }

@@ -19,6 +19,8 @@
  */
 class HgaFrameParser {
   public:
+    static constexpr uint32_t FRAME_TIMEOUT_MS = 2000UL;
+
     /**
      * @brief Eldobja a részben összegyűjtött táviratot.
      */
@@ -39,6 +41,12 @@ class HgaFrameParser {
      * @return Igaz, ha érvényes időtáviratból új időadatot adott vissza.
      */
     bool push(uint8_t b, HgaTime &time, uint32_t now);
+
+    /** @brief Jelzi, hogy a keret és a közelmúltbeli bájtok alapján vételi szünet van-e. */
+    bool idle(uint32_t now) const {
+        uint32_t elapsed = now - lastByteMs_;
+        return elapsed >= 100UL && (!(used_ || discardRemaining_) || elapsed >= FRAME_TIMEOUT_MS);
+    }
 
 #ifdef __DEBUG__
     /** @brief Az utolsó feldolgozott bájt a broadcast cím második bájtja volt. */

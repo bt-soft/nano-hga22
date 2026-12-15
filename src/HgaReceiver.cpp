@@ -1,6 +1,6 @@
 /**
  * @file HgaReceiver.cpp
- * @brief A vevő és az EFR idő dekóderek kezelése.
+ * @brief A vevő és az EFR idődekóder kezelése.
  *
  * (IEC 60870-5-1 FT1.2 időjel dekódolás)
  * https://infosys.beckhoff.com/english.php?content=../content/1033/ts650x_tcplc_iec60870-5-10x/11700014987.html&id=
@@ -16,11 +16,14 @@
 
 #include "HgaDiagnostics.h"
 #include "HgaReceiver.h"
+#include "HgaTelegramLogger.h"
 
+#ifdef __DEBUG__
 #define HGA_RECEIVER_MIN_REFERENCE 1000UL
 
 #if HGA_ADAPTIVE_RELAXATION_PERCENT < 0 || HGA_ADAPTIVE_RELAXATION_PERCENT > 100
 #error HGA_ADAPTIVE_RELAXATION_PERCENT must be between 0 and 100
+#endif
 #endif
 
 static const uint16_t snrThresholds[] PROGMEM = {288, 362, 456, 574, 722, 909, 1144, 1440, 1813, 2282, 2873, 3617, 4553, 5732, 7216, 9084, 11436, 14396, 18124, 22817};
@@ -132,6 +135,15 @@ void HgaReceiver::servicePendingCalibrationSave() {
 #endif
 }
 
+bool HgaReceiver::canMeasureVcc(uint32_t now) const {
+#if HGA_TELEGRAM_LOG
+    if (HgaTelegramLogger::receiving()) {
+        return false;
+    }
+#endif
+    return early_.idle(now);
+}
+
 /**
  * @brief Visszaadja a lekevert jel becsült jel-zaj viszonyát.
  *
@@ -193,6 +205,7 @@ void HgaReceiver::updateSnr(int32_t low, int32_t high, uint32_t acEnergy) {
     snrNoisePower_ = (snrNoisePower_ * 31U + noisePower) / 32U;
 }
 
+#ifdef __DEBUG__
 /**
  * @brief Frissíti az alsó és a felső hang lassan csökkenő csúcsenergiáját.
  *
@@ -259,6 +272,7 @@ bool HgaReceiver::adaptiveDecision(int32_t low, int32_t high) const {
     uint16_t relaxedHighReference = (highReferenceScaled / 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT + ((highReferenceScaled % 100U) * HGA_ADAPTIVE_RELAXATION_PERCENT) / 100U;
     return static_cast<uint32_t>(highScaled) * lowReferenceScaled > static_cast<uint32_t>(lowScaled) * relaxedHighReference;
 }
+#endif
 
 /**
  * @brief A dekóder által szolgáltatott idő eltárolása.
@@ -302,10 +316,16 @@ void HgaReceiver::feedDecoder(HgaDecoder &decoder, bool bit, uint32_t now) {
     // A dekóder feldolgozása a kapott bit alapján.
     HgaDecodeResult result = decoder.push(bit, received, now, byteValue);
 
+#if HGA_TELEGRAM_LOG
+    if (result != HgaDecodeResult::NONE) {
+        HgaTelegramLogger::push(byteValue, result == HgaDecodeResult::TIME, now);
+    }
+#endif
+
     // Ha a dekóder új időt talált, azt elfogadjuk és eltároljuk.
     if (result == HgaDecodeResult::TIME) {
 #ifdef __DEBUG__
-        HgaDiagnostics::decoded(decoder.kind());
+        HgaDiagnostics::decoded();
 #endif
         acceptTime(received, now);
     }
@@ -333,7 +353,7 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
     // A jel szintjének meghatározása a két frekvencia energiájából.
     int32_t level = low > high ? low : high;
 
-    bool compensatedDecision, adaptiveDecisionValue;
+    bool compensatedDecision;
 
     // Ha a jel gyenge, a döntéseket az előző értékek alapján hozzuk meg.
     if (level < HGA_DECODER_ENERGY_THRESHOLD) {
@@ -346,10 +366,11 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
         // Ha a jel gyenge, növeljük a gyenge futás számlálót.
         if (++weakRun_ > 2) {
 
-            // A gyenge jel miatt minden dekódert alaphelyzetbe állítunk.
-            adaptiveEarly_.reset();
-            compensated_.reset();
+            // A gyenge jel miatt a dekódert alaphelyzetbe állítjuk.
             early_.reset();
+#if HGA_TELEGRAM_LOG
+            HgaTelegramLogger::reset(HgaTelegramLogger::ResetReason::WEAK_SIGNAL);
+#endif
             signalPresent_ = false;
 
             // Nem is megyünk tovább
@@ -358,7 +379,6 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
 
         // A döntéseket az előző értékek alapján hozzuk meg.
         compensatedDecision = lastCompensatedDecision_;
-        adaptiveDecisionValue = lastAdaptiveDecision_;
 
     } else {
         // Ha a jel erős, a döntéseket az aktuális energiák alapján hozzuk meg.
@@ -367,25 +387,18 @@ void HgaReceiver::processEnergy(int32_t low, int32_t high, uint32_t now) {
         signalPresent_ = true;
         lastSignalMs_ = now;
 
-        // A csúcsszintek csak erős jelnél frissülnek, hogy a zaj ne torzítsa őket.
-        updateReferences(low, high);
-
         // A kompenzált döntés
         compensatedDecision = high > low - low / 3;
         lastCompensatedDecision_ = compensatedDecision; // Mentjük az utolsó kompenzált döntést
 
-        // Az adaptív döntés a két hangot a saját csúcsszintjéhez viszonyítja
-        adaptiveDecisionValue = adaptiveDecision(low, high);
-        lastAdaptiveDecision_ = adaptiveDecisionValue;
+#ifdef __DEBUG__
+        // Az adaptív döntés csak a diagnosztikai összehasonlításhoz szükséges.
+        updateReferences(low, high);
+        lastAdaptiveDecision_ = adaptiveDecision(low, high);
+#endif
     }
 
-    // Adaptív döntés korai mintavételezéssel.
-    feedDecoder(adaptiveEarly_, !adaptiveDecisionValue, now);
-
-    // Kompenzált Dekóder meghajtása (adaptív döntéssel)
-    feedDecoder(compensated_, !adaptiveDecisionValue, now);
-
-    // Korai Dekóder meghajtása (a rögzített kompenzált döntéssel)
+    // Korai dekóder meghajtása a rögzített kompenzált döntéssel.
     feedDecoder(early_, !compensatedDecision, now);
 }
 
@@ -418,6 +431,9 @@ void HgaReceiver::processSample(uint8_t sample) {
     if (autoTuner_.push(goertzel_, now, haveTime_, lastFrameMs_)) {
         lowFrequency_ = autoTuner_.lowFrequency();
         goertzel_.setLowFrequency(lowFrequency_);
+#if HGA_TELEGRAM_LOG
+        HgaTelegramLogger::reset(HgaTelegramLogger::ResetReason::AUTO_TUNING);
+#endif
         reset(false);
         return;
     }
@@ -462,8 +478,10 @@ void HgaReceiver::processSample(uint8_t sample) {
             // Az erősítésváltás tranziense miatt a Goertzel-ablakot eldobjuk, a csúcsszintek pedig az új erősítéshez tartoznak.
             if (gainChanged) {
                 goertzel_.reset();
+#ifdef __DEBUG__
                 lowReference_ = 0;
                 highReference_ = 0;
+#endif
             }
 #elif defined(__DEBUG__)
             HgaDiagnostics::agc(HGA_AGC_MAX_GAIN_INDEX);
@@ -497,9 +515,11 @@ void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
 #else
     (void)resetTuningScan;
 #endif
+#ifdef __DEBUG__
     lowReference_ = 0;
     highReference_ = 0;
     referenceTick_ = 0;
+#endif
     snrSignalPower_ = 0;
     snrNoisePower_ = 0;
     snrAvailable_ = false;
@@ -517,10 +537,11 @@ void HgaReceiver::reset(bool invalidateSynchronization, bool resetTuningScan) {
         streamHealthy_ = false;
     }
 
-    // Újraindítjuk a dekódereket
-    adaptiveEarly_.reset();
-    compensated_.reset();
+    // Újraindítjuk a dekódert.
     early_.reset();
+#if HGA_TELEGRAM_LOG
+    HgaTelegramLogger::reset(HgaTelegramLogger::ResetReason::OTHER);
+#endif
 }
 
 /**

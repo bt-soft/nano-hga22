@@ -8,6 +8,7 @@
 #include "HgaDisplay.h"
 #include "HgaReceiver.h"
 #include "HgaSampling.h"
+#include "HgaTelegramLogger.h"
 #include "defines.h"
 
 // A Nano/ATmega328Psoros port sebessége.
@@ -26,7 +27,7 @@ static uint32_t lastVccMeasurementMs = 0;
  * @brief Inicializálja a HGA22-vevőt, a mintavételezést, a kijelzőt és a diagnosztikát.
  */
 void setup() {
-#ifdef __DEBUG__
+#if defined(__DEBUG__) || HGA_TELEGRAM_LOG
     Serial.begin(HGA_SERIAL_BAUD);
 #endif
     receiver.begin();
@@ -46,8 +47,9 @@ void loop() {
     HgaSampling::service(receiver);
 
     uint32_t now = millis();
-    // A Vcc mérése x ms-onként (HGA_VCC_MEASUREMENT_INTERVAL_MS) vagy ha még nem történt mérés
-    if (!vccMeasured || now - lastVccMeasurementMs >= HGA_VCC_MEASUREMENT_INTERVAL_MS) {
+    // Az esedékes Vcc-mérés távirat vételénél a következő vételi szünetig vár.
+    if ((!vccMeasured || now - lastVccMeasurementMs >= HGA_VCC_MEASUREMENT_INTERVAL_MS)
+        && receiver.canMeasureVcc(now)) {
         lastVccMeasurementMs = now;
         vccMeasured = true;
         vccValid = HgaSampling::readVccInVolts(receiver, vccVolts);
@@ -63,6 +65,9 @@ void loop() {
         // A diagnosztikai információk frissítése
         HgaDiagnostics::service(now, receiver.carrierPresent(), receiver.lowFrequency(), receiver.tuningAttempted(), receiver.tuningConfirmed(now), receiver.tuningSearching(now));
     }
+#endif
+#if HGA_TELEGRAM_LOG
+    HgaTelegramLogger::service();
 #endif
 
     static uint32_t lastDisplay = 0;
