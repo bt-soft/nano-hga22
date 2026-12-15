@@ -382,7 +382,7 @@ void service() {
             Serial.println();
             ++pendingIndex;
         } else if (loggedKind == FrameKind::VARIABLE && (offset == 1 || offset == 2)) {
-            Serial.print(offset == 1 ? F("Adathossz: ") : F("Adathossz ismétlése: "));
+            Serial.print(offset == 1 ? F("Hossz (L): ") : F("Hossz (L) ismétlése: "));
             printHex(b);
             Serial.print(F(" ("));
             Serial.print(b);

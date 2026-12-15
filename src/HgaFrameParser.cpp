@@ -66,7 +66,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
 
 #ifndef __DEBUG__
     // A nem időkereteket a fejléc ellenőrzése után, tárolás nélkül átugorjuk.
-    if (used_ == 4 && frame_[1] != 10) { // Az adatbájtok hossza nem 10, tehát nem időkeret!
+    if (used_ == 4 && frame_[1] != 10) { // Az L érték nem 10, tehát nem időkeret!
         discardRemaining_ = frame_[1] + 2;
         used_ = 0;
         return false;
@@ -86,9 +86,9 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
         return false;
     }
 
-    uint8_t length = frame_[1]; // A keret adatbájtjainak hossza.
+    uint8_t length = frame_[1]; // Az L érték: a vezérlő, az A1, az A2 és az adatbájtok együttes száma (a 4. bájttól).
 
-    // Kiszámoljuk az adatbájtok additív CRC-jét.
+    // Kiszámoljuk a 4. bájttól induló L bájt additív ellenőrzőösszegét.
     uint8_t checkCrcSum = 0;
     for (uint8_t i = 0; i < length; ++i) {
         checkCrcSum += frame_[4 + i];
@@ -103,7 +103,7 @@ bool HgaFrameParser::push(uint8_t b, HgaTime &time, uint32_t now) {
     broadcastReady_ = valid && frame_[5] == 0xFF && frame_[6] == 0xFF;
 #endif
 
-    valid = valid && length == 10 // A keret adatbájtjainak hossza 10?
+    valid = valid && length == 10 // Az L érték 10 (C + A1 + A2 + 7 bájt időadat)?
             && frame_[5] == 0x00  // A keret 5. bájtja (A1) 0?
             && frame_[6] == 0x00; // A keret 6. bájtja (A2) 0?
 

@@ -63,8 +63,8 @@ ASCII-bájtokat `.` jelöli:
 ```text
 --- Távirat ---
 000: Start: 0x68
-001: Adathossz: 0x0A (10)
-002: Adathossz ismétlése: 0x0A (10)
+001: Hossz (L): 0x0A (10)
+002: Hossz (L) ismétlése: 0x0A (10)
 003: Start ismétlése: 0x68
 004: Vezérlő: 0x73, táviratszám: 7
 005: A1 cím: 0x00
@@ -76,11 +76,12 @@ Típus: időtávirat
 ```
 
 A napló a `68 L L 68` változó hosszúságú kereteket az összes lehetséges
-`L=3..255` hosszal, a kétbájtos című `10` rövid kereteket és az `E5`
+`L=3..255` értékkel (az `L` a vezérlő, az A1, az A2 és az adatbájtok együttes
+száma), a kétbájtos című `10` rövid kereteket és az `E5`
 nyugtát is megjeleníti, az egyéb típusokat `user data` jelöléssel. A rövid
 keretben a vezérlő- és címmezők eltérő pozícióban szerepelnek; a nyugta egy
 bájtos. A változó hosszúságú keret típusa az A2 cím után jelenik meg:
-`00 00` cím és 10 bájtos adathossz esetén időtávirat, `FF FF` cím esetén
+`00 00` cím és `L=10` esetén időtávirat, `FF FF` cím esetén
 broadcast, egyébként `user data`. Ez még nem jelenti az adatok érvényességét:
 az időkeret ellenőrzése a teljes keret után történik, sikertelenségét külön
 jelzi. A hibás ellenőrzőösszegű vagy záróbájtú keretek is láthatók; a
