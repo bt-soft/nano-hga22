@@ -11,8 +11,12 @@ A projekt hardveres hátteréről, a HGA22 jel dekódolásának menetéről és 
 
 ![blokkdiagram](docs/blokkdiagram.png)
 
-
+Nano-val
 ![kapcsolási rajz](wiring-diagram.png)
+
+
+ATmega328P mikrovezérlővel
+![kapcsolási rajz](wiring-diagram-ATmega328P.png)
 ![PCB rajz](docs/nano-hga22-pcb-3d-2.png)
 
 ## A forráskód felépítése
