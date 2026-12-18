@@ -13,6 +13,7 @@ A projekt hardveres hátteréről, a HGA22 jel dekódolásának menetéről és 
 
 
 ![kapcsolási rajz](wiring-diagram.png)
+![PCB rajz](docs/nano-hga22-pcb-3d-2.png)
 
 ## A forráskód felépítése
 

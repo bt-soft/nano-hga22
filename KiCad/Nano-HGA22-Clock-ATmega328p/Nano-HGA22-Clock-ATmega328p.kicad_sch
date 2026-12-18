@@ -3834,12 +3834,6 @@
 		(uuid "08b8255d-06ab-4e1b-a5d6-b6aace3240a1")
 	)
 	(junction
-		(at 201.93 116.84)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "10b32687-ce72-439d-b004-78e9a5392fa6")
-	)
-	(junction
 		(at 48.26 101.6)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3898,6 +3892,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4d0ed3c9-c129-4f49-b59a-bf5653a82fea")
+	)
+	(junction
+		(at 201.93 116.84)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "592c19c8-0dca-43b6-9bbd-c738692acd74")
 	)
 	(junction
 		(at 137.16 58.42)
@@ -4627,16 +4627,6 @@
 	)
 	(wire
 		(pts
-			(xy 201.93 116.84) (xy 201.93 127)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4ef8e0c0-f5b4-4711-9fac-b64e19945f9b")
-	)
-	(wire
-		(pts
 			(xy 87.63 177.8) (xy 87.63 184.15)
 		)
 		(stroke
@@ -4757,13 +4747,23 @@
 	)
 	(wire
 		(pts
-			(xy 201.93 129.54) (xy 201.93 134.62)
+			(xy 201.93 140.97) (xy 201.93 146.05)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "66d86c81-6483-4d84-b23b-6f8abf2331ee")
+	)
+	(wire
+		(pts
+			(xy 201.93 116.84) (xy 201.93 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6a311dce-1ca6-4301-9aeb-763981bffdea")
 	)
 	(wire
 		(pts
@@ -5774,6 +5774,16 @@
 			(type default)
 		)
 		(uuid "f748b7fa-a401-45c9-9fd8-9e3810b176cd")
+	)
+	(wire
+		(pts
+			(xy 201.93 130.81) (xy 201.93 138.43)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fc6443ea-bc8c-4adf-99e6-949a790e5bd0")
 	)
 	(wire
 		(pts
@@ -8051,7 +8061,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 201.93 134.62 0)
+		(at 201.93 146.05 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8062,7 +8072,7 @@
 		(fields_autoplaced yes)
 		(uuid "35285083-674b-4062-83d9-46f6db063eac")
 		(property "Reference" "#PWR036"
-			(at 201.93 140.97 0)
+			(at 201.93 152.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8073,7 +8083,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 201.93 139.7 0)
+			(at 201.93 151.13 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8083,7 +8093,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 201.93 134.62 0)
+			(at 201.93 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8094,7 +8104,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 201.93 134.62 0)
+			(at 201.93 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8105,7 +8115,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 201.93 134.62 0)
+			(at 201.93 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9142,7 +9152,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 111.4552 30.48 0)
 			(hide yes)
 			(show_name no)
@@ -9878,7 +9888,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 84.1248 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -9947,7 +9957,7 @@
 				)
 			)
 		)
-		(property "Value" "10n"
+		(property "Value" "100n"
 			(at 184.658 53.086 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10947,7 +10957,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 80.01 45.4152 0)
 			(hide yes)
 			(show_name no)
@@ -12640,7 +12650,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 70.1548 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -12760,6 +12770,87 @@
 			(project "Nano-HGA22-Clock-ATmega328p"
 				(path "/1098d106-d4be-4564-bd9d-4d5637ca3147"
 					(reference "#PWR033")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 201.93 127 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "dbeb6b8c-68c1-4a5b-8e3b-67835015444c")
+		(property "Reference" "C21"
+			(at 193.929 125.095 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "100n"
+			(at 193.929 127.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+			(at 202.8952 130.81 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 201.93 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 201.93 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "b4461556-4fc0-4e02-9bc7-bf72608a08a3")
+		)
+		(pin "2"
+			(uuid "e4aa85c2-82a8-4992-b813-41fbd551b03a")
+		)
+		(instances
+			(project "Nano-HGA22-Clock-ATmega328p"
+				(path "/1098d106-d4be-4564-bd9d-4d5637ca3147"
+					(reference "C21")
 					(unit 1)
 				)
 			)
@@ -13380,7 +13471,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 72.39 77.1652 0)
 			(hide yes)
 			(show_name no)
@@ -13971,7 +14062,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D9.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Disc_D8.0mm_W2.5mm_P5.00mm"
 			(at 127 124.1552 0)
 			(hide yes)
 			(show_name no)
@@ -14021,7 +14112,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
-		(at 207.01 129.54 0)
+		(at 207.01 140.97 0)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -14032,7 +14123,7 @@
 		(dnp no)
 		(uuid "fdd2db16-3d1a-4d09-93df-7bb307d620b2")
 		(property "Reference" "TP1"
-			(at 211.328 127.254 0)
+			(at 211.328 138.684 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14042,7 +14133,7 @@
 			)
 		)
 		(property "Value" "Audio TestPoint"
-			(at 211.074 133.1722 0)
+			(at 211.074 144.6022 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14052,7 +14143,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
-			(at 207.01 129.54 0)
+			(at 207.01 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14063,7 +14154,7 @@
 			)
 		)
 		(property "Datasheet" "~"
-			(at 207.01 129.54 0)
+			(at 207.01 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14074,7 +14165,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 207.01 129.54 0)
+			(at 207.01 140.97 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
