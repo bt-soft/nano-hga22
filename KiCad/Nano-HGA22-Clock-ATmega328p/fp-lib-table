@@ -1,5 +1,4 @@
 (fp_lib_table
 	(version 7)
-	(lib (name "nano-hga-footprint-Library") (type "KiCad") (uri "${KIPRJMOD}/nano-hga-footprint-Library.pretty") (options "") (descr ""))
-	(lib (name "nano-HGA22-library") (type "KiCad") (uri "F:/Elektro/arduino-projects/nano-hga22/KiCad/nano-HGA22-library.pretty") (options "") (descr ""))
+	(lib (name "nano-HGA22-library") (type "KiCad") (uri "${KIPRJMOD}/nano-HGA22-library.pretty") (options "") (descr ""))
 )
