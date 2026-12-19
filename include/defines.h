@@ -6,7 +6,14 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-// #define __DEBUG__
+#define __DEBUG__
+#endif
+
+// Debug módban 1 esetén ideiglenesen kihagyja az óra-perc kijelzőfrissítését az A/B méréshez.
+#ifdef __DEBUG__
+#ifndef HGA_DEBUG_SKIP_HOURS_MINUTES_REDRAW
+#define HGA_DEBUG_SKIP_HOURS_MINUTES_REDRAW 0
+#endif
 #endif
 
 // Debug módban 1 esetén csak a broadcast üzenetek és az elvesztésüket jelző sor jelenik meg.

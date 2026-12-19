@@ -7,8 +7,8 @@
  * OUTPUT LOW állásban a földre húzza az ágat (erősítés nő), INPUT állásban
  * (nagy impedancia) lekapcsolja azt. A lábat soha nem hajtjuk HIGH szintre.
  *
- * Érvényes időtávirat után megtartja a működő fokozatot, kivéve túlvezérléskor;
- * tartós vételkieséskor fokozatosan növeli az erősítést.
+ * Négy különböző érvényes idő után eggyel kisebb fokozatot próbál ki.
+ * Sikertelen próba esetén visszaáll az utolsó igazolt fokozatra.
  */
 
 #include "HgaAgc.h"
@@ -41,15 +41,37 @@ void HgaAgc::applyGain(uint8_t index) {
 
 /**
  * @brief Jelzi, hogy a dekóder érvényes időtáviratot fogadott.
+ * @param received A dekódolt idő a párhuzamos dekóderek eredményeinek szűréséhez.
  * @param now A rendszeridő milliszekundumban.
  */
-void HgaAgc::noteValidFrame(uint32_t now) {
-    if (hasValidFrame_ && now - lastValidFrameMs_ < HGA_AGC_FRAME_DEDUPE_MS) {
-        return;
+void HgaAgc::noteValidFrame(const HgaTime &received, uint32_t now) {
+    if (hasAcceptedTime_) {
+        bool sameTelegram =
+            received.year == lastAcceptedTime_.year && received.month == lastAcceptedTime_.month &&
+            received.day == lastAcceptedTime_.day && received.hour == lastAcceptedTime_.hour &&
+            received.minute == lastAcceptedTime_.minute && received.second == lastAcceptedTime_.second &&
+            received.summerTime == lastAcceptedTime_.summerTime;
+        if (sameTelegram || now - lastValidFrameMs_ < HGA_AGC_FRAME_DEDUPE_MS) {
+            return;
+        }
     }
+
+    hasAcceptedTime_ = true;
+    lastAcceptedTime_ = received;
     hasValidFrame_ = true;
     lastValidFrameMs_ = now;
     lastRecoveryMs_ = now;
+
+    if (!lowerGainProbeStopped_ && validFramesAtGain_ < HGA_AGC_FRAMES_TO_PROBE) {
+        ++validFramesAtGain_;
+        if (validFramesAtGain_ >= HGA_AGC_FRAMES_TO_PROBE && index_ > 0) {
+            probePending_ = true;
+        }
+    }
+
+    if (probingLowerGain_ && validFramesAtGain_ >= HGA_AGC_FRAMES_TO_PROBE) {
+        probingLowerGain_ = false;
+    }
 }
 
 /**
@@ -86,7 +108,35 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
     if (clips >= HGA_AGC_CLIP_LIMIT) {
         loudTicks_ = 0;
         quietTicks_ = 0;
-        return index_ > 0 && step(-1);
+        if (index_ > 0) {
+            validFramesAtGain_ = 0;
+            probePending_ = false;
+            probingLowerGain_ = false;
+            lowerGainProbeStopped_ = false;
+            return step(-1);
+        }
+        probePending_ = false;
+        probingLowerGain_ = false;
+        lowerGainProbeStopped_ = true;
+        return false;
+    }
+
+    // A kipróbált fokozaton négy külön időérték megerősítése után próbálunk lejjebb lépni.
+    if (probePending_ && index_ > 0 && !lowerGainProbeStopped_) {
+        probePending_ = false;
+        probingLowerGain_ = true;
+        validFramesAtGain_ = 0;
+        return step(-1);
+    }
+
+    // Sikertelen próba esetén visszaállunk az előző, már igazolt fokozatra.
+    if (probingLowerGain_ && now - lastValidFrameMs_ >= HGA_AGC_FRAME_LOSS_TIMEOUT_MS) {
+        probingLowerGain_ = false;
+        lowerGainProbeStopped_ = true;
+        probePending_ = false;
+        validFramesAtGain_ = 0;
+        lastRecoveryMs_ = now;
+        return step(+1);
     }
 
     // A célhang teljesítményének figyelése: hangos és csendes minták számlálása.
@@ -103,6 +153,9 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
 
     // A csökkentés gyorsabb (0,6 s), a növelés lassabb (2 s).
     if (loudTicks_ >= HGA_AGC_LOUD_TICKS && index_ > 0) {
+        validFramesAtGain_ = 0;
+        probePending_ = false;
+        probingLowerGain_ = false;
         return step(-1);
     }
 
@@ -115,6 +168,10 @@ bool HgaAgc::update(uint32_t tonePower, uint32_t now) {
     if (hasValidFrame_ && now - lastRecoveryMs_ >= HGA_AGC_FRAME_LOSS_TIMEOUT_MS) {
         lastRecoveryMs_ = now;
         if (index_ < HGA_AGC_MAX_GAIN_INDEX) {
+            validFramesAtGain_ = 0;
+            probePending_ = false;
+            probingLowerGain_ = false;
+            lowerGainProbeStopped_ = false;
             return step(+1);
         }
     }

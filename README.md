@@ -59,6 +59,10 @@ forrásbeli definíció nélkül a `platformio.ini` környezetében a
 feltöltött program automatikusan naplóz; nélküle nem használja a soros
 naplózást.
 
+Debug módban a `HGA_DEBUG_SKIP_HOURS_MINUTES_REDRAW` alapértéke `0`. Az A/B
+méréshez `1`-re állítva az óra-perc kijelzőfrissítése kimarad, miközben a
+másodperc kijelzése és a mintavételezés folytatódik.
+
 A `HGA_DEBUG_BROADCAST_ONLY` alapértéke debug módban `0`: így a szokásos
 diagnosztika és a broadcast üzenetek is megjelennek. `1` esetén csak a
 broadcast címjelzések, üzenetek és az esetleg elveszett broadcast találatokra
@@ -85,7 +89,10 @@ Egy sortörés után újra ugyanez az egysoros kimeneti formátum.
 
 #### A sorok jelentése
 
-- **AGC=N:** az aktuális erősítési fokozat (0–7).
+- **AGC=N:** az aktuális erősítési fokozat (0–7). Négy különböző dekódolt időérték után
+  az AGC egy fokozattal kisebb erősítést próbál ki. Ha ott 30 másodpercig nem érkezik
+  új érvényes idő, visszaáll az utolsó igazolt fokozatra, és abban a vételi menetben
+  nem próbálkozik újra lefelé. A túlvezérlés továbbra is azonnali visszaszabályozást okoz.
 - **ADC=min-max:** az A0 bemenet 8 bites mintáinak legkisebb és legnagyobb értéke az
   időszakban. Az A0 a középfrekvenciás erősítő kimenetére csatlakozik, nem közvetlenül
   az antennafeszültségre. A szélső értékek elérése (0 vagy 255) ADC-levágásra utalhat.

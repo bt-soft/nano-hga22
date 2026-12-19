@@ -227,41 +227,57 @@ static void drawHeader(bool carrierPresent, bool synced, bool updateCarrier, boo
  *
  * @param time Az aktuális idő.
  * @param valid Igaz, ha az idő érvényes.
- * @param updateHoursMinutes Újra kell rajzolni az órát és a percet.
+ * @param updateHours Újra kell rajzolni az órát.
+ * @param updateMinutes Újra kell rajzolni a percet.
  * @param updateSeconds Újra kell rajzolni a másodpercet.
  * @param receiver A mintákat feldolgozó vevő.
  */
-static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, bool updateSeconds, HgaReceiver &receiver) {
+static void drawTime(const HgaTime &time, bool valid, bool updateHours, bool updateMinutes, bool updateSeconds, HgaReceiver &receiver) {
 #ifdef __DEBUG__
     HgaSampling::PhaseScope phase(HgaSampling::Phase::TIME);
 #endif
     lcd.setFont();
 
     // Óra és perc frissítése a kijelzőn
-    if (updateHoursMinutes) {
+#if !defined(__DEBUG__) || !HGA_DEBUG_SKIP_HOURS_MINUTES_REDRAW
+    if (updateHours || updateMinutes) {
         lcd.setTextSize(2);
         lcd.setTextColor(BLACK, WHITE);
-        lcd.setCursor(0, 13);
-        char digits[8] = "--:--";
-        if (valid) {
-            char *end = appendNumber(digits, time.hour, 2);
-            *end++ = ':';
-            end = appendNumber(end, time.minute, 2);
-            *end = '\0';
 
-            // Ránézünk a vevőre is közben
-            HgaSampling::service(receiver);
+        if (updateHours) {
+            char digits[3] = "--";
+            if (valid) {
+                appendNumber(digits, time.hour, 2);
+            }
+            lcd.setCursor(0, 13);
+
+            for (const char *digit = digits; *digit; ++digit) {
+                lcd.write(*digit);
+                lcd.display();
+                HgaSampling::service(receiver);
+            }
         }
 
-        // Kirajzoljuk az órát és percet a kijelzőn
-        for (const char *digit = digits; *digit; ++digit) {
-            // Kirajzoljuk az aktuális számjegyet
-            lcd.write(*digit);
-
-            // Ránézünk a vevőre is közben
+        if (updateMinutes) {
+            lcd.setCursor(24, 13);
+            lcd.write(':');
+            lcd.display();
             HgaSampling::service(receiver);
+
+            char digits[3] = "--";
+            if (valid) {
+                appendNumber(digits, time.minute, 2);
+            }
+            lcd.setCursor(36, 13);
+
+            for (const char *digit = digits; *digit; ++digit) {
+                lcd.write(*digit);
+                lcd.display();
+                HgaSampling::service(receiver);
+            }
         }
     }
+#endif
 
     // Másodperc frissítése a kijelzőn
     if (updateSeconds) {
@@ -286,7 +302,10 @@ static void drawTime(const HgaTime &time, bool valid, bool updateHoursMinutes, b
             HgaSampling::service(receiver);
         }
     }
-    lcd.display();
+    if (updateSeconds) {
+        lcd.display();
+        HgaSampling::service(receiver);
+    }
 }
 
 /**
@@ -389,13 +408,14 @@ void HgaDisplay::draw(uint32_t now, HgaReceiver &receiver, float vccVolts, bool 
 
     // Megállapítjuk, hogy az idő érvényessége vagy az idő változott-e
     bool timeValidityChanged = !timeInitialized || previousTimeValid != showTime;
-    bool hoursMinutesChanged = timeValidityChanged || (showTime && (previousTime.hour != shownTime.hour || previousTime.minute != shownTime.minute));
+    bool hoursChanged = timeValidityChanged || (showTime && previousTime.hour != shownTime.hour);
+    bool minutesChanged = timeValidityChanged || (showTime && previousTime.minute != shownTime.minute);
     bool secondsChanged = timeValidityChanged || (showTime && previousTime.second != shownTime.second);
     bool dateChanged = timeValidityChanged || (showTime && (previousTime.year != shownTime.year || previousTime.month != shownTime.month || previousTime.day != shownTime.day));
 
     // Ha az idő változott, frissítjük az időterületet
-    if (hoursMinutesChanged || secondsChanged) {
-        drawTime(shownTime, showTime, hoursMinutesChanged, secondsChanged, receiver);
+    if (hoursChanged || minutesChanged || secondsChanged) {
+        drawTime(shownTime, showTime, hoursChanged, minutesChanged, secondsChanged, receiver);
         // Ránézünk a vevőre is közben
         HgaSampling::service(receiver);
     }

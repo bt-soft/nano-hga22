@@ -7,8 +7,8 @@
  * OUTPUT LOW állásban a földre húzza az ágat (erősítés nő), INPUT állásban
  * (nagy impedancia) lekapcsolja azt. A lábat soha nem hajtjuk HIGH szintre.
  *
- * Érvényes időtávirat után megtartja a működő fokozatot, kivéve túlvezérléskor;
- * tartós vételkieséskor fokozatosan növeli az erősítést.
+ * Négy különböző érvényes idő után eggyel kisebb fokozatot próbál ki.
+ * Sikertelen próba esetén visszaáll az utolsó igazolt fokozatra.
  */
 #pragma once
 
@@ -17,6 +17,7 @@
 #include <util/atomic.h>
 
 #include "defines.h"
+#include "HgaTime.h"
 
 // Az AGC lábai a Nano PORTD regiszterének bitjei; más PORT használatához a portkezelést is módosítani kell.
 #define HGA_AGC_GAIN_BIT_0 PD2 // A fokozat 0. bitje: D2, 47 kΩ
@@ -40,6 +41,8 @@
 #define HGA_AGC_AVERAGE_DIVISOR 32
 #define HGA_AGC_FRAME_DEDUPE_MS 500U
 #define HGA_AGC_FRAME_LOSS_TIMEOUT_MS 30000UL
+// Ennyi különböző érvényes időérték után próbálunk egy fokozattal kisebb erősítést.
+#define HGA_AGC_FRAMES_TO_PROBE 4
 /**
  * @brief Lépcsős AGC: az ADC-szint alapján választ erősítési fokozatot.
  *
@@ -67,9 +70,10 @@ class HgaAgc {
 
     /**
      * @brief Jelzi, hogy a dekóder érvényes időtáviratot fogadott.
+     * @param received A dekódolt idő a párhuzamos dekóderek eredményeinek szűréséhez.
      * @param now A rendszeridő milliszekundumban.
      */
-    void noteValidFrame(uint32_t now);
+    void noteValidFrame(const HgaTime &received, uint32_t now);
 
     /**
      * @brief Az AGC léptetése egy 10 ms-os mérés alapján.
@@ -107,9 +111,15 @@ class HgaAgc {
     uint8_t holdoff_ = 0;                            // A holdoff idő számlálója.
     uint8_t loudTicks_ = 0;                          // A hangos minták számlálója.
     uint8_t quietTicks_ = 0;                         // A csendes minták számlálója.
+    uint8_t validFramesAtGain_ = 0;                  // Az aktuális fokozaton igazolt különböző időértékek.
     bool averageValid_ = false;                      // Az átlag érvényességét jelző flag.
     int32_t average_ = 0;                            // A simított AC-energia.
     bool hasValidFrame_ = false;                     // Van érvényes keret.
+    bool hasAcceptedTime_ = false;                   // Van korábban elfogadott időérték.
+    HgaTime lastAcceptedTime_ = {};                  // Az ismételt dekódereredmények szűréséhez.
+    bool probePending_ = false;                      // Következő update-ben csökkenteni kell a fokozatot.
+    bool probingLowerGain_ = false;                  // Egy fokozattal kisebb erősítés van tesztelve.
+    bool lowerGainProbeStopped_ = false;             // Sikertelen próba után nem próbálunk újra lefelé.
     uint32_t lastValidFrameMs_ = 0;                  // Az utolsó érvényes keret ideje milliszekundumban.
     uint32_t lastRecoveryMs_ = 0;                    // Az utolsó keret vagy vételkeresési lépés időpontja.
 };

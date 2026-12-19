@@ -274,7 +274,7 @@ void HgaReceiver::acceptTime(const HgaTime &received, uint32_t now) {
     streamHealthy_ = true;
 
 #if HGA_AGC
-    agc_.noteValidFrame(now);
+    agc_.noteValidFrame(received, now);
 #endif
 
 #if HGA_AUTO_TUNE_ENABLED
