@@ -70,7 +70,28 @@
         }
       },
       "diff_pair_dimensions": [],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "lib_footprint_issues|156287500|77200000|0c3e867f-0404-4a8f-a70d-f4cec0919e7c|00000000-0000-0000-0000-000000000000",
+          ""
+        ],
+        [
+          "nonmirrored_text_on_back_layer|156600000|55000000|8b27d2ae-9efc-47ef-87f2-96ded2a8c4bf|00000000-0000-0000-0000-000000000000",
+          ""
+        ],
+        [
+          "silk_over_copper|151900000|77200000|733ce704-9338-4d82-b4be-e4eee0474ace|803cd313-00b9-4c93-9038-1b7452000e37",
+          ""
+        ],
+        [
+          "silk_over_copper|156400000|72700000|733ce704-9338-4d82-b4be-e4eee0474ace|4592097f-14fd-4efc-8d6c-4373f629104a",
+          ""
+        ],
+        [
+          "silk_over_copper|156400000|81700000|733ce704-9338-4d82-b4be-e4eee0474ace|78a0cdb9-d3cd-4fed-8716-5263d02e2161",
+          ""
+        ]
+      ],
       "meta": {
         "version": 2
       },
