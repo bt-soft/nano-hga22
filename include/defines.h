@@ -6,7 +6,7 @@
 
 // Soros diagnosztika
 #ifndef __DEBUG__
-#define __DEBUG__
+// #define __DEBUG__
 #endif
 
 // Debug módban 1 esetén ideiglenesen kihagyja az óra-perc kijelzőfrissítését az A/B méréshez.
